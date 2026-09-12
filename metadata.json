@@ -1,0 +1,10 @@
+{
+  "name": "Ponto da EMDRA",
+  "description": "Controle de frequência, ponto, atrasos, faltas e banco de horas da Escola Municipal Deputado Renato Azeredo.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

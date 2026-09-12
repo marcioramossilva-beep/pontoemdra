@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Gradientes do medalhão e relevos -->
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2a784c" />
+      <stop offset="70%" stop-color="#165131" />
+      <stop offset="100%" stop-color="#0d351f" />
+    </radialGradient>
+
+    <radialGradient id="rimGradient" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#64b884" />
+      <stop offset="35%" stop-color="#2c7c50" />
+      <stop offset="75%" stop-color="#144d2d" />
+      <stop offset="100%" stop-color="#082b18" />
+    </radialGradient>
+
+    <linearGradient id="metalSilver" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="30%" stop-color="#e6ece8" />
+      <stop offset="70%" stop-color="#bdc9c1" />
+      <stop offset="100%" stop-color="#95a69c" />
+    </linearGradient>
+
+    <linearGradient id="silverBanner" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#b6c5bc" />
+      <stop offset="15%" stop-color="#ffffff" />
+      <stop offset="50%" stop-color="#e3eae5" />
+      <stop offset="85%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#b6c5bc" />
+    </linearGradient>
+
+    <linearGradient id="greenRibbon" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#257548" />
+      <stop offset="50%" stop-color="#185634" />
+      <stop offset="100%" stop-color="#0f3d24" />
+    </linearGradient>
+
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#051a0e" flood-opacity="0.6" />
+    </filter>
+
+    <filter id="letterShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="5" stdDeviation="3" flood-color="#062213" flood-opacity="0.8" />
+    </filter>
+  </defs>
+
+  <!-- Fundo do canvas -->
+  <rect width="512" height="512" fill="#113e25" />
+  
+  <!-- Brilhos estelares nos quatro cantos -->
+  <g opacity="0.65" fill="#a3e3be">
+    <path d="M 40 40 Q 60 40 60 20 Q 60 40 80 40 Q 60 40 60 60 Q 60 40 40 40 Z" />
+    <path d="M 440 50 Q 460 50 460 30 Q 460 50 480 50 Q 460 50 460 70 Q 460 50 440 50 Z" />
+    <path d="M 50 440 Q 70 440 70 420 Q 70 440 90 440 Q 70 440 70 460 Q 70 440 50 440 Z" />
+    <path d="M 450 450 Q 470 450 470 430 Q 470 450 490 450 Q 470 450 470 470 Q 470 450 450 450 Z" />
+  </g>
+
+  <!-- Medalhão Circular Principal 3D -->
+  <g filter="url(#dropShadow)">
+    <circle cx="256" cy="256" r="236" fill="url(#rimGradient)" stroke="#4aa872" stroke-width="4" />
+    <circle cx="256" cy="256" r="222" fill="none" stroke="#0e371f" stroke-width="6" />
+    <circle cx="256" cy="256" r="216" fill="none" stroke="#6ec593" stroke-width="3" opacity="0.8" />
+    <circle cx="256" cy="256" r="212" fill="url(#bgGlow)" />
+    <circle cx="256" cy="256" r="195" fill="none" stroke="#1c5d38" stroke-width="3" />
+  </g>
+
+  <!-- Ícone de Topo: Livro aberto com broto de folha verde em relevo 3D -->
+  <g transform="translate(256, 76)" filter="url(#dropShadow)">
+    <path d="M -2 -10 C -12 -18 -26 -16 -34 -10 C -36 5 -32 20 -2 24 Z" fill="#71b98d" stroke="#1d5534" stroke-width="1.5" />
+    <path d="M -6 -6 C -14 -12 -24 -10 -30 -6 C -32 4 -28 14 -6 18 Z" fill="#93d5ad" opacity="0.6" />
+    <path d="M 2 -10 C 12 -18 26 -16 34 -10 C 36 5 32 20 2 24 Z" fill="#71b98d" stroke="#1d5534" stroke-width="1.5" />
+    <path d="M 6 -6 C 14 -12 24 -10 30 -6 C 32 4 28 14 6 18 Z" fill="#93d5ad" opacity="0.6" />
+    <path d="M 0 6 C 10 -2 18 -16 12 -28 C 3 -28 0 -18 -4 -2 C -1 2 0 4 0 6 Z" fill="#a4e4be" stroke="#256b41" stroke-width="1.5" />
+  </g>
+
+  <!-- Faixa Prateada Superior Curvada: ESCOLA MUNICIPAL DEPUTADO RENATO AZEREDO -->
+  <g filter="url(#dropShadow)">
+    <path d="M 80 162 L 432 162 L 420 120 L 92 120 Z" fill="#134728" />
+    <path d="M 82 160 L 430 160 L 418 122 L 94 122 Z" fill="url(#silverBanner)" stroke="#52996e" stroke-width="2" />
+    <line x1="102" y1="126" x2="410" y2="126" stroke="#286e45" stroke-width="1" opacity="0.6" />
+    <line x1="90" y1="156" x2="422" y2="156" stroke="#286e45" stroke-width="1" opacity="0.6" />
+    <text x="256" y="139" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="16.5" fill="#144d2b" text-anchor="middle" letter-spacing="1.8">
+      ESCOLA MUNICIPAL
+    </text>
+    <text x="256" y="155" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="14.5" fill="#1b5a34" text-anchor="middle" letter-spacing="1.2">
+      DEPUTADO RENATO AZEREDO
+    </text>
+  </g>
+
+  <!-- Texto Principal Central 3D: EMDRA -->
+  <g filter="url(#letterShadow)">
+    <text x="256" y="292" font-family="system-ui, -apple-system, sans-serif" font-weight="950" font-size="124" fill="#092817" text-anchor="middle" letter-spacing="3">
+      EMDRA
+    </text>
+    <text x="256" y="286" font-family="system-ui, -apple-system, sans-serif" font-weight="950" font-size="124" fill="#2d7e4e" text-anchor="middle" letter-spacing="3" stroke="#0e371f" stroke-width="10" stroke-linejoin="round">
+      EMDRA
+    </text>
+    <text x="256" y="286" font-family="system-ui, -apple-system, sans-serif" font-weight="950" font-size="124" fill="url(#metalSilver)" text-anchor="middle" letter-spacing="3" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round">
+      EMDRA
+    </text>
+  </g>
+
+  <!-- Faixa Inferior: 40 ANOS -->
+  <g filter="url(#dropShadow)" transform="translate(0, 310)">
+    <path d="M 100 48 L 136 28 L 136 68 L 100 88 L 118 68 Z" fill="#0d3b21" />
+    <path d="M 412 48 L 376 28 L 376 68 L 412 88 L 394 68 Z" fill="#0d3b21" />
+    <rect x="124" y="16" width="264" height="66" rx="6" fill="#092716" />
+    <rect x="126" y="14" width="260" height="62" rx="4" fill="url(#greenRibbon)" stroke="#5dc48a" stroke-width="3" />
+    <text x="256" y="60" font-family="system-ui, -apple-system, sans-serif" font-weight="950" font-size="44" fill="#072012" text-anchor="middle" letter-spacing="2">
+      40 ANOS
+    </text>
+    <text x="256" y="58" font-family="system-ui, -apple-system, sans-serif" font-weight="950" font-size="44" fill="url(#metalSilver)" text-anchor="middle" letter-spacing="2" stroke="#ffffff" stroke-width="1.2">
+      40 ANOS
+    </text>
+  </g>
+
+  <!-- Anos Comemorativos: 1986 - 2026 -->
+  <g filter="url(#dropShadow)">
+    <text x="256" y="442" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="28" fill="#134728" text-anchor="middle" letter-spacing="4">
+      1986 - 2026
+    </text>
+    <text x="256" y="440" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="28" fill="#8ed1a8" text-anchor="middle" letter-spacing="4">
+      1986 - 2026
+    </text>
+  </g>
+</svg>

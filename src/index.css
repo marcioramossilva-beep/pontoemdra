@@ -1,0 +1,186 @@
+@import "tailwindcss";
+
+:root {
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-sans: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  /* Olive & Terracotta Theme (Light) */
+  --bg-page: #f8f9f6;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #ffffff;
+  --bg-muted: #f1f3ed;
+  --border-subtle: #e2e6dd;
+  --border-strong: #c8d0be;
+  
+  --text-main: #242921;
+  --text-muted: #646d5f;
+  --text-inverted: #fcfdfb;
+
+  --olive-primary: #3d5028;
+  --olive-hover: #2f3e1f;
+  --olive-subtle: #edf3e4;
+  --olive-border: #ccd8bf;
+
+  --terracotta-primary: #b84a28;
+  --terracotta-hover: #9c3c1e;
+  --terracotta-subtle: #faece6;
+  --terracotta-border: #ecc5b6;
+
+  --credit-bg: #eaf6ea;
+  --credit-text: #1d6e2e;
+  --credit-border: #c4e4c4;
+
+  --debt-bg: #fdeee9;
+  --debt-text: #b83d1c;
+  --debt-border: #f7cbbe;
+
+  --neutral-bg: #eef1ed;
+  --neutral-text: #535d51;
+  --neutral-border: #d4ded3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --bg-page: #161814;
+    --bg-surface: #1e221b;
+    --bg-surface-elevated: #262c22;
+    --bg-muted: #272d23;
+    --border-subtle: #333a2d;
+    --border-strong: #444e3d;
+
+    --text-main: #eaece8;
+    --text-muted: #9aa494;
+    --text-inverted: #121411;
+
+    --olive-primary: #6c8849;
+    --olive-hover: #7ea055;
+    --olive-subtle: #29341e;
+    --olive-border: #425232;
+
+    --terracotta-primary: #cf613c;
+    --terracotta-hover: #e0724d;
+    --terracotta-subtle: #381f17;
+    --terracotta-border: #5a2e21;
+
+    --credit-bg: #19311e;
+    --credit-text: #7ad48f;
+    --credit-border: #2b4f31;
+
+    --debt-bg: #381c16;
+    --debt-text: #f0896e;
+    --debt-border: #5b2a1f;
+
+    --neutral-bg: #272d25;
+    --neutral-text: #a8b3a4;
+    --neutral-border: #3b4437;
+  }
+}
+
+.dark {
+  --bg-page: #161814;
+  --bg-surface: #1e221b;
+  --bg-surface-elevated: #262c22;
+  --bg-muted: #272d23;
+  --border-subtle: #333a2d;
+  --border-strong: #444e3d;
+
+  --text-main: #eaece8;
+  --text-muted: #9aa494;
+  --text-inverted: #121411;
+
+  --olive-primary: #6c8849;
+  --olive-hover: #7ea055;
+  --olive-subtle: #29341e;
+  --olive-border: #425232;
+
+  --terracotta-primary: #cf613c;
+  --terracotta-hover: #e0724d;
+  --terracotta-subtle: #381f17;
+  --terracotta-border: #5a2e21;
+
+  --credit-bg: #19311e;
+  --credit-text: #7ad48f;
+  --credit-border: #2b4f31;
+
+  --debt-bg: #381c16;
+  --debt-text: #f0896e;
+  --debt-border: #5b2a1f;
+
+  --neutral-bg: #272d25;
+  --neutral-text: #a8b3a4;
+  --neutral-border: #3b4437;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Otimizações Responsivas para Dispositivos Móveis e Tablets */
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (max-width: 640px) {
+  /* Evita zoom automático incômodo do iOS Safari ao focar campos */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Suporte a rolagem por toque nativa */
+.touch-pan-x {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Esconder barra de rolagem visualmente mantendo a rolagem por toque */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+h1, h2, h3, .font-title {
+  font-family: var(--font-serif);
+}
+
+.font-num, .font-mono {
+  font-family: var(--font-mono);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+
+/* Print styling for direct printing or PDF backup */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}

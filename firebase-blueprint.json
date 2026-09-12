@@ -1,0 +1,63 @@
+{
+  "collections": {
+    "app_state": {
+      "documents": {
+        "global": {
+          "fields": {
+            "meta": {
+              "dataType": "map",
+              "fields": {
+                "jornadaPadraoMin": { "dataType": "number" },
+                "criadoEm": { "dataType": "string" }
+              }
+            },
+            "funcionarios": {
+              "dataType": "array",
+              "items": {
+                "dataType": "map",
+                "fields": {
+                  "id": { "dataType": "string" },
+                  "nome": { "dataType": "string" },
+                  "bm": { "dataType": "string" },
+                  "cargo": { "dataType": "string" },
+                  "turno": { "dataType": "string" },
+                  "lotacao": { "dataType": "string" },
+                  "jornadaMin": { "dataType": "number", "nullable": true },
+                  "ativo": { "dataType": "boolean" },
+                  "criadoEm": { "dataType": "string" }
+                }
+              }
+            },
+            "registros": {
+              "dataType": "array",
+              "items": {
+                "dataType": "map",
+                "fields": {
+                  "id": { "dataType": "string" },
+                  "funcionarioId": { "dataType": "string" },
+                  "tipo": { "dataType": "string" },
+                  "data": { "dataType": "string" },
+                  "minutos": { "dataType": "number", "nullable": true },
+                  "observacao": { "dataType": "string" },
+                  "abonada": { "dataType": "boolean", "nullable": true },
+                  "substituto": { "dataType": "string", "nullable": true },
+                  "turma": { "dataType": "string", "nullable": true },
+                  "impactoBanco": { "dataType": "boolean", "nullable": true },
+                  "origem": { "dataType": "string" },
+                  "criadoEm": { "dataType": "string" },
+                  "excluidoEm": { "dataType": "string", "nullable": true }
+                }
+              }
+            },
+            "eventosEscolares": {
+              "dataType": "array"
+            },
+            "configuracoes": {
+              "dataType": "map"
+            }
+          }
+        }
+      }
+    }
+  }
+}
