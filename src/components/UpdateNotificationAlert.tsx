@@ -45,9 +45,9 @@ export const UpdateNotificationAlert: React.FC<UpdateNotificationAlertProps> = (
     <aside
       id="alerta-atualizacao-sistema"
       aria-label="Notificação de atualização do sistema"
-      className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-50 animate-slideUp"
+      className="fixed bottom-20 sm:bottom-6 left-3 right-3 sm:left-auto sm:right-6 sm:max-w-md z-50 animate-slideUp"
     >
-      <div className="bg-[#165131] text-white rounded-2xl shadow-xl border border-[#2b6d47] p-4 space-y-3">
+      <div className="bg-[#165131] dark:bg-[#123d24] text-white rounded-2xl shadow-2xl border border-[#2b6d47] p-4 space-y-3">
         {/* Cabeçalho do Alerta */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">

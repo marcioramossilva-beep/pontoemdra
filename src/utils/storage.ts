@@ -82,8 +82,9 @@ export async function loadStateCloud(): Promise<AppState | null> {
     if (docSnap.exists()) {
       const data = docSnap.data() as AppState;
       if (data && Array.isArray(data.funcionarios) && data.funcionarios.length > 0) {
-        saveState(data);
-        return data;
+        const { state: clean } = removerRegistrosCancelados(data);
+        saveState(clean);
+        return clean;
       }
     }
     return null;
@@ -95,8 +96,9 @@ export async function loadStateCloud(): Promise<AppState | null> {
         if (cachedSnap.exists()) {
           const data = cachedSnap.data() as AppState;
           if (data && Array.isArray(data.funcionarios) && data.funcionarios.length > 0) {
-            saveState(data);
-            return data;
+            const { state: clean } = removerRegistrosCancelados(data);
+            saveState(clean);
+            return clean;
           }
         }
       } catch (cacheErr) {
@@ -120,8 +122,9 @@ export function subscribeToStateCloud(callback: (state: AppState) => void) {
       if (docSnap.exists()) {
         const data = docSnap.data() as AppState;
         if (data && Array.isArray(data.funcionarios) && data.funcionarios.length > 0) {
-          saveState(data);
-          callback(data);
+          const { state: clean } = removerRegistrosCancelados(data);
+          saveState(clean);
+          callback(clean);
         }
       }
     },
@@ -166,10 +169,28 @@ export function apagarDadosAteAgosto(state: AppState): {
 }
 
 /**
+ * Remove qualquer registro originado do lote de faltas recém-cancelado (IDs iniciados por 'reg-falta-').
+ */
+export function removerRegistrosCancelados(state: AppState): { state: AppState; removedCount: number } {
+  if (!state || !Array.isArray(state.registros)) return { state, removedCount: 0 };
+  const filtrados = state.registros.filter((r) => !r.id || !r.id.startsWith("reg-falta-"));
+  const removedCount = state.registros.length - filtrados.length;
+  if (removedCount === 0) return { state, removedCount: 0 };
+  return {
+    state: {
+      ...state,
+      registros: filtrados,
+    },
+    removedCount,
+  };
+}
+
+/**
  * Realiza a mesclagem inteligente e não-destrutiva entre o estado local e o estado remoto (Firestore).
  * - Preserva registros locais recém-criados que ainda não subiram para o cloud.
  * - Preserva exclusões (soft-delete por excluidoEm).
  * - Preserva servidores criados localmente.
+ * - Expulsa quaisquer registros cancelados para garantir consistência com a nuvem.
  * - Retorna se houve alterações a partir de qualquer lado.
  */
 export function mergeAppState(local: AppState, remote: AppState): {
@@ -179,6 +200,7 @@ export function mergeAppState(local: AppState, remote: AppState): {
 } {
   let hasLocalUnsynced = false;
   let hasRemoteUpdates = false;
+  let removedFromRemoteOrLocal = false;
 
   // 1. Servidores
   const funcMap = new Map<string, Funcionario>();
@@ -199,12 +221,20 @@ export function mergeAppState(local: AppState, remote: AppState): {
   }
   const mergedFuncionarios = Array.from(funcMap.values());
 
-  // 2. Registros
+  // 2. Registros (expurgando registros cancelados)
   const regMap = new Map<string, Registro>();
   for (const r of remote.registros || []) {
+    if (r.id && r.id.startsWith("reg-falta-")) {
+      removedFromRemoteOrLocal = true;
+      continue;
+    }
     regMap.set(r.id, r);
   }
   for (const r of local.registros || []) {
+    if (r.id && r.id.startsWith("reg-falta-")) {
+      removedFromRemoteOrLocal = true;
+      continue;
+    }
     if (!regMap.has(r.id)) {
       regMap.set(r.id, r);
       hasLocalUnsynced = true;
@@ -219,9 +249,12 @@ export function mergeAppState(local: AppState, remote: AppState): {
     }
   }
   for (const rr of remote.registros || []) {
-    if (!local.registros.some((lr) => lr.id === rr.id)) {
+    if (!rr.id?.startsWith("reg-falta-") && !local.registros.some((lr) => lr.id === rr.id)) {
       hasRemoteUpdates = true;
     }
+  }
+  if (removedFromRemoteOrLocal) {
+    hasLocalUnsynced = true;
   }
   const mergedRegistros = Array.from(regMap.values());
 
@@ -248,7 +281,12 @@ export function mergeAppState(local: AppState, remote: AppState): {
     eventosEscolares: mergedEventos,
   };
 
-  return { merged, hasLocalUnsynced, hasRemoteUpdates };
+  const { state: finalMerged, removedCount } = removerRegistrosCancelados(merged);
+  if (removedCount > 0) {
+    hasLocalUnsynced = true;
+  }
+
+  return { merged: finalMerged, hasLocalUnsynced, hasRemoteUpdates };
 }
 
 /**
@@ -265,14 +303,18 @@ export function loadState(): AppState {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.funcionarios) && parsed.funcionarios.length > 0) {
-          return parsed;
+          const { state: clean, removedCount } = removerRegistrosCancelados(parsed);
+          if (removedCount > 0) {
+            saveState(clean);
+          }
+          return clean;
         }
       }
     } catch (e) {
       console.warn("Aviso: Falha ao carregar estado do localStorage:", e);
     }
   }
-  return getInitialState();
+  return removerRegistrosCancelados(getInitialState()).state;
 }
 
 /**

@@ -83,6 +83,16 @@ export function calcularEfeitoRegistro(
       if (registro.impactoBanco === false) {
         return 0;
       }
+      // Se for TRE / Convocação Eleitoral (Ausência Justificada por lei eleitoral)
+      if (
+        registro.observacao &&
+        (registro.observacao.toLowerCase().includes("tre") ||
+          registro.observacao.toLowerCase().includes("eleitoral") ||
+          registro.observacao.toLowerCase().includes("mesario") ||
+          registro.observacao.toLowerCase().includes("mesário"))
+      ) {
+        return 0;
+      }
       // falta não abonada (ou abonada === false / null) E com impacto no banco:
       // desconta minutos informados ou a jornada inteira
       if (minutos !== null && minutos > 0) {
@@ -313,7 +323,14 @@ export function calcularAusenciasFuncionario(
     }
 
     if (reg.tipo === "falta") {
-      if (reg.abonada === true) {
+      const isTre =
+        reg.observacao &&
+        (reg.observacao.toLowerCase().includes("tre") ||
+          reg.observacao.toLowerCase().includes("eleitoral") ||
+          reg.observacao.toLowerCase().includes("mesario") ||
+          reg.observacao.toLowerCase().includes("mesário"));
+
+      if (reg.abonada === true || isTre) {
         totalAtestados++;
         if (noMesCorrente) mesAtestados++;
         if (noPeriodo) periodoAtestados++;
@@ -826,3 +843,53 @@ export function calcularDistribuicaoPorTipo(state: AppState) {
     { tipo: "ajuste" as TipoRegistro, label: "Ajustes Manuais", count: contagem.ajuste, color: "#546e7a" },
   ];
 }
+
+/**
+ * Encontra todos os registros relacionados a um atestado ou período de múltiplos dias
+ * de um mesmo funcionário para permitir exclusão em lote ou unitária.
+ */
+export function encontrarRegistrosRelacionadosAtestado(
+  registroAlvo: Registro,
+  todosRegistros: Registro[]
+): Registro[] {
+  if (!registroAlvo) return [];
+  const relacionados: Registro[] = [registroAlvo];
+
+  const outros = todosRegistros.filter((r) => {
+    if (r.id === registroAlvo.id || r.excluidoEm) return false;
+    if (r.funcionarioId !== registroAlvo.funcionarioId) return false;
+
+    // Critério 1: Criados praticamente no mesmo momento (expansão em loop de dias)
+    if (
+      registroAlvo.criadoEm &&
+      r.criadoEm &&
+      Math.abs(new Date(r.criadoEm).getTime() - new Date(registroAlvo.criadoEm).getTime()) < 60000
+    ) {
+      return true;
+    }
+
+    // Critério 2: Observação idêntica de atestado ou padrão "(dia X de Y)"
+    if (
+      registroAlvo.observacao &&
+      r.observacao &&
+      registroAlvo.tipo === r.tipo &&
+      registroAlvo.abonada === r.abonada
+    ) {
+      const obsAlvoClean = registroAlvo.observacao.replace(/\(dia \d+ de \d+\)/, "").trim();
+      const rObsClean = r.observacao.replace(/\(dia \d+ de \d+\)/, "").trim();
+      if (obsAlvoClean && obsAlvoClean === rObsClean) {
+        const diffDias = Math.abs(
+          (new Date(r.data).getTime() - new Date(registroAlvo.data).getTime()) / (1000 * 60 * 60 * 24)
+        );
+        if (diffDias <= 35) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  });
+
+  return [...relacionados, ...outros].sort((a, b) => a.data.localeCompare(b.data));
+}
+

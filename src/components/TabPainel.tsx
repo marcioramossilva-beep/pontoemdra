@@ -44,10 +44,18 @@ import { calcularTabelaPericiaMedica } from "../utils/periciaCalculations";
 import { TabelaSabadosEventos } from "./TabelaSabadosEventos";
 import { calcularEstatisticasSabadosEventos } from "../utils/sabadosCalculations";
 import { GraficoFaltasRecharts } from "./GraficoFaltasRecharts";
+import { GraficoHorasExtrasFaltasRecharts } from "./GraficoHorasExtrasFaltasRecharts";
 import { TabelaHistoricoAtrasos } from "./TabelaHistoricoAtrasos";
 import { ModalRelatorioMensalLista } from "./ModalRelatorioMensalLista";
 import { PainelAusentesHoje } from "./PainelAusentesHoje";
 import { calcularAusentesDoDia } from "../utils/ausenciasDoDiaCalculations";
+import { PrevisaoAusenciasFuturas } from "./PrevisaoAusenciasFuturas";
+import { calcularPrevisaoAusenciasFuturas } from "../utils/previsaoAusenciasCalculations";
+import {
+  ModalDetalhesMetricaGeral,
+  TipoMetricaGeral,
+} from "./ModalDetalhesMetricaGeral";
+import { Registro } from "../types";
 
 interface TabPainelProps {
   state: AppState;
@@ -57,6 +65,10 @@ interface TabPainelProps {
   onSincronizarBancoHoras?: (evento: EventoEscolar) => Promise<boolean>;
   onNavegarParaRegistro?: (dataInicial?: string) => void;
   onSelecionarServidor?: (funcionarioId: string) => void;
+  onSalvarRegistros?: (novosRegistros: Registro[], novosFuncionarios: Funcionario[]) => Promise<boolean>;
+  onAtualizarSubstituto?: (registroIds: string[], novoSubstituto: string) => Promise<boolean>;
+  onExcluirRegistro?: (registroId: string) => Promise<boolean>;
+  onExcluirRegistrosEmLote?: (registroIds: string[]) => Promise<boolean>;
 }
 
 export const TabPainel: React.FC<TabPainelProps> = ({
@@ -67,6 +79,10 @@ export const TabPainel: React.FC<TabPainelProps> = ({
   onSincronizarBancoHoras,
   onNavegarParaRegistro,
   onSelecionarServidor,
+  onSalvarRegistros,
+  onAtualizarSubstituto,
+  onExcluirRegistro,
+  onExcluirRegistrosEmLote,
 }) => {
   // Inicializa com o mês corrente padrão ("2026-09") ou "todos"
   const [filtroPeriodo, setFiltroPeriodo] = useState<FiltroPeriodo>({
@@ -78,13 +94,17 @@ export const TabPainel: React.FC<TabPainelProps> = ({
   const [showModalAusentes, setShowModalAusentes] = useState(false);
   const [categoriaModal, setCategoriaModal] = useState<"todas" | "atestados" | "faltas">("todas");
 
+  // Estado para o modal de detalhamento das métricas executivas gerais (Ativos, Alerta, Saldo, Débito, Crédito)
+  const [modalMetricaGeral, setModalMetricaGeral] = useState<TipoMetricaGeral | null>(null);
+
   // Estado para o modal de Relatório em Lista Simples (Faltas, Atrasos e Banco de Horas por Mês)
   const [showModalRelatorioMensal, setShowModalRelatorioMensal] = useState(false);
   const [mesModalRelatorio, setMesModalRelatorio] = useState<string>("2026-09");
 
-  // Visão do Painel: "geral" (balanço padrão), "ausencias_hoje" (relação de ausentes de hoje), "pericia" (afastamentos e perícia médica), "sabados" (sábados letivos e eventos escolares) ou "atrasos" (histórico detalhado de atrasos)
-  const [visaoPainel, setVisaoPainel] = useState<"geral" | "ausencias_hoje" | "pericia" | "sabados" | "atrasos">("geral");
+  // Visão do Painel: "geral" (balanço padrão), "ausencias_hoje" (relação de ausentes de hoje), "previsao" (previsão de ausências futuras), "pericia" (afastamentos e perícia médica), "sabados" (sábados letivos e eventos escolares) ou "atrasos" (histórico detalhado de atrasos)
+  const [visaoPainel, setVisaoPainel] = useState<"geral" | "ausencias_hoje" | "previsao" | "pericia" | "sabados" | "atrasos">("geral");
   const ausenciasHojeStats = useMemo(() => calcularAusentesDoDia(state), [state]);
+  const previsao7diasStats = useMemo(() => calcularPrevisaoAusenciasFuturas(state, 7), [state]);
   const periciaStats = useMemo(() => calcularTabelaPericiaMedica(state, 2026), [state]);
   const sabadosStats = useMemo(
     () => calcularEstatisticasSabadosEventos(state.eventosEscolares || [], state.funcionarios, 2026),
@@ -199,6 +219,30 @@ export const TabPainel: React.FC<TabPainelProps> = ({
         </button>
 
         <button
+          id="btn-tab-visao-previsao"
+          onClick={() => setVisaoPainel("previsao")}
+          className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            visaoPainel === "previsao"
+              ? "bg-[#165131] text-white shadow-xs"
+              : "text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-[#252b21]"
+          }`}
+        >
+          <CalendarDays className="w-4 h-4" />
+          <span>Previsão Futura</span>
+          <span
+            className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+              visaoPainel === "previsao"
+                ? "bg-white/20 text-white"
+                : previsao7diasStats.totalAusenciasOcorrencias > 0
+                ? "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-extrabold"
+                : "bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300"
+            }`}
+          >
+            {previsao7diasStats.totalAusenciasOcorrencias}
+          </span>
+        </button>
+
+        <button
           id="btn-tab-visao-atrasos"
           onClick={() => setVisaoPainel("atrasos")}
           className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
@@ -268,6 +312,26 @@ export const TabPainel: React.FC<TabPainelProps> = ({
           state={state}
           onNavegarParaRegistro={onNavegarParaRegistro}
           onSelecionarServidor={onSelecionarServidor}
+          onAbrirPrevisaoFutura={() => setVisaoPainel("previsao")}
+          onShowToast={onShowToast}
+          onSalvarRegistros={onSalvarRegistros}
+          onAtualizarSubstituto={onAtualizarSubstituto}
+          onExcluirRegistro={onExcluirRegistro}
+          onExcluirRegistrosEmLote={onExcluirRegistrosEmLote}
+          abaPadrao="dia"
+        />
+      ) : visaoPainel === "previsao" ? (
+        <PrevisaoAusenciasFuturas
+          state={state}
+          onShowToast={onShowToast}
+          onSalvarRegistros={onSalvarRegistros}
+          onAtualizarSubstituto={onAtualizarSubstituto}
+          onExcluirRegistro={onExcluirRegistro}
+          onExcluirRegistrosEmLote={onExcluirRegistrosEmLote}
+          onNavegarParaDiaEspecifico={(dataISO) => {
+            setVisaoPainel("ausencias_hoje");
+          }}
+          onSelecionarServidor={onSelecionarServidor}
         />
       ) : visaoPainel === "atrasos" ? (
         <TabelaHistoricoAtrasos
@@ -292,8 +356,12 @@ export const TabPainel: React.FC<TabPainelProps> = ({
             state={state}
             modoCompacto={true}
             onAbrirVisaoCompleta={() => setVisaoPainel("ausencias_hoje")}
+            onAbrirPrevisaoFutura={() => setVisaoPainel("previsao")}
             onNavegarParaRegistro={onNavegarParaRegistro}
             onSelecionarServidor={onSelecionarServidor}
+            onShowToast={onShowToast}
+            onSalvarRegistros={onSalvarRegistros}
+            onAtualizarSubstituto={onAtualizarSubstituto}
           />
 
       {/* Barra de Filtro de Mês e Ano (Solicitação: Dados por Mês e Ano) */}
@@ -456,23 +524,40 @@ export const TabPainel: React.FC<TabPainelProps> = ({
         </div>
       </div>
 
-      {/* Estatísticas Gerais (5 métricas obrigatórias com layout responsivo mobile 2-cols) */}
+      {/* Estatísticas Gerais (5 métricas interativas com layout responsivo mobile 2-cols) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
         {/* 1. Ativos */}
-        <div className="bg-white dark:bg-[#1e221b] p-3 sm:p-3.5 rounded-2xl border border-[#e2e6dd] dark:border-[#333a2d] shadow-2xs">
+        <button
+          id="btn-kpi-servidores-ativos"
+          type="button"
+          onClick={() => setModalMetricaGeral("ativos")}
+          className="bg-white dark:bg-[#1e221b] p-3 sm:p-3.5 rounded-2xl border border-[#e2e6dd] dark:border-[#333a2d] hover:border-[#3d5028] dark:hover:border-[#88b056] shadow-2xs hover:shadow-md transition-all text-left cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#3d5028]/40"
+          title="Clique para ver a relação detalhada de todos os servidores ativos"
+        >
           <span className="text-[10px] uppercase font-bold text-neutral-500 dark:text-neutral-400 block mb-1">
             Servidores Ativos
           </span>
           <p className="text-xl font-bold font-mono text-[#3d5028] dark:text-[#88b056]">
             {stats.totalFuncionariosAtivos}
           </p>
-          <span className="text-[10px] text-neutral-400 dark:text-neutral-500">
-            {stats.contagemEmDia} em dia
-          </span>
-        </div>
+          <div className="flex items-center justify-between mt-0.5">
+            <span className="text-[10px] text-neutral-400 dark:text-neutral-500">
+              {stats.contagemEmDia} em dia
+            </span>
+            <span className="text-[10px] font-bold text-[#3d5028] dark:text-[#88b056] group-hover:underline">
+              Ver lista →
+            </span>
+          </div>
+        </button>
 
         {/* 2. Em Alerta */}
-        <div className="bg-white dark:bg-[#1e221b] p-3 sm:p-3.5 rounded-2xl border border-[#e2e6dd] dark:border-[#333a2d] shadow-2xs">
+        <button
+          id="btn-kpi-servidores-alerta"
+          type="button"
+          onClick={() => setModalMetricaGeral("alerta")}
+          className="bg-white dark:bg-[#1e221b] p-3 sm:p-3.5 rounded-2xl border border-[#e2e6dd] dark:border-[#333a2d] hover:border-[#b84a28] dark:hover:border-[#f0896e] shadow-2xs hover:shadow-md transition-all text-left cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#b84a28]/40"
+          title="Clique para ver quais servidores estão em alerta crítico ou com débito elevado"
+        >
           <span className="text-[10px] uppercase font-bold text-[#b84a28] dark:text-[#f0896e] mb-1 flex items-center gap-1">
             <AlertTriangle className="w-3 h-3" />
             Em Alerta
@@ -480,13 +565,24 @@ export const TabPainel: React.FC<TabPainelProps> = ({
           <p className="text-xl font-bold font-mono text-[#b84a28] dark:text-[#f0896e]">
             {stats.quantosEmAlerta}
           </p>
-          <span className="text-[10px] text-neutral-400 dark:text-neutral-500">
-            requerem atenção
-          </span>
-        </div>
+          <div className="flex items-center justify-between mt-0.5">
+            <span className="text-[10px] text-neutral-400 dark:text-neutral-500">
+              requerem atenção
+            </span>
+            <span className="text-[10px] font-bold text-[#b84a28] dark:text-[#f0896e] group-hover:underline">
+              Ver alertas →
+            </span>
+          </div>
+        </button>
 
         {/* 3. Saldo Líquido da Escola (Destaque em largura total no mobile) */}
-        <div className="bg-white dark:bg-[#1e221b] p-3 sm:p-3.5 rounded-2xl border border-[#e2e6dd] dark:border-[#333a2d] shadow-2xs col-span-2 sm:col-span-1">
+        <button
+          id="btn-kpi-saldo-liquido-escola"
+          type="button"
+          onClick={() => setModalMetricaGeral("saldo")}
+          className="bg-white dark:bg-[#1e221b] p-3 sm:p-3.5 rounded-2xl border border-[#e2e6dd] dark:border-[#333a2d] hover:border-blue-500 dark:hover:border-blue-400 shadow-2xs hover:shadow-md transition-all col-span-2 sm:col-span-1 text-left cursor-pointer group focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          title="Clique para ver o extrato patrimonial e balanço de horas da escola"
+        >
           <span className="text-[10px] uppercase font-bold text-neutral-500 dark:text-neutral-400 block mb-1">
             Saldo Líquido da Escola
           </span>
@@ -499,36 +595,63 @@ export const TabPainel: React.FC<TabPainelProps> = ({
           >
             {formatMinutes(stats.saldoLiquidoEscola)}
           </p>
-          <span className="text-[10px] text-neutral-400 dark:text-neutral-500">
-            {stats.saldoLiquidoEscola >= 0 ? "Crédito a favor da equipe" : "Débito geral pendente"}
-          </span>
-        </div>
+          <div className="flex items-center justify-between mt-0.5">
+            <span className="text-[10px] text-neutral-400 dark:text-neutral-500">
+              {stats.saldoLiquidoEscola >= 0 ? "Crédito a favor da equipe" : "Débito geral pendente"}
+            </span>
+            <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 group-hover:underline">
+              Ver extrato →
+            </span>
+          </div>
+        </button>
 
         {/* 4. Total em Débito */}
-        <div className="bg-white dark:bg-[#1e221b] p-3 sm:p-3.5 rounded-2xl border border-[#ecc5b6] dark:border-[#5a2e21] shadow-2xs col-span-1">
+        <button
+          id="btn-kpi-total-em-debito"
+          type="button"
+          onClick={() => setModalMetricaGeral("debito")}
+          className="bg-white dark:bg-[#1e221b] p-3 sm:p-3.5 rounded-2xl border border-[#ecc5b6] dark:border-[#5a2e21] hover:border-[#b84a28] dark:hover:border-[#f0896e] shadow-2xs hover:shadow-md transition-all col-span-1 text-left cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#b84a28]/40"
+          title="Clique para ver a relação de todos os servidores com débito de banco de horas"
+        >
           <span className="text-[10px] uppercase font-bold text-[#b84a28] dark:text-[#f0896e] block mb-1">
             Total em Débito
           </span>
           <p className="text-lg font-bold font-mono text-[#b84a28] dark:text-[#f0896e]">
             {formatMinutes(-stats.totalEmDebito)}
           </p>
-          <span className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate block">
-            {stats.contagemDevedores} devendo
-          </span>
-        </div>
+          <div className="flex items-center justify-between mt-0.5">
+            <span className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate block">
+              {stats.contagemDevedores} devendo
+            </span>
+            <span className="text-[10px] font-bold text-[#b84a28] dark:text-[#f0896e] group-hover:underline">
+              Ver quem deve →
+            </span>
+          </div>
+        </button>
 
         {/* 5. Total em Crédito */}
-        <div className="bg-white dark:bg-[#1e221b] p-3 sm:p-3.5 rounded-2xl border border-[#c4e4c4] dark:border-[#2b4f31] shadow-2xs col-span-1 sm:col-span-2">
+        <button
+          id="btn-kpi-total-em-credito"
+          type="button"
+          onClick={() => setModalMetricaGeral("credito")}
+          className="bg-white dark:bg-[#1e221b] p-3 sm:p-3.5 rounded-2xl border border-[#c4e4c4] dark:border-[#2b4f31] hover:border-[#2e7d32] dark:hover:border-[#7ad48f] shadow-2xs hover:shadow-md transition-all col-span-1 sm:col-span-2 text-left cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#2e7d32]/40"
+          title="Clique para ver a relação de servidores com saldo positivo de banco de horas"
+        >
           <span className="text-[10px] uppercase font-bold text-[#2e7d32] dark:text-[#7ad48f] block mb-1">
             Total em Crédito
           </span>
           <p className="text-lg font-bold font-mono text-[#2e7d32] dark:text-[#7ad48f]">
             {formatMinutes(stats.totalEmCredito)}
           </p>
-          <span className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate block">
-            {stats.contagemCredito} com crédito
-          </span>
-        </div>
+          <div className="flex items-center justify-between mt-0.5">
+            <span className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate block">
+              {stats.contagemCredito} com crédito
+            </span>
+            <span className="text-[10px] font-bold text-[#2e7d32] dark:text-[#7ad48f] group-hover:underline">
+              Ver credores →
+            </span>
+          </div>
+        </button>
       </div>
 
       {/* Quadro Consolidado de Ausências, Atestados e Faltas da Escola */}
@@ -691,6 +814,17 @@ export const TabPainel: React.FC<TabPainelProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Gráfico de Barras Recharts: Distribuição Mensal de Horas Extras e Faltas Acumuladas da Equipe */}
+      <GraficoHorasExtrasFaltasRecharts
+        state={state}
+        ano={filtroPeriodo.tipo === "ano" ? Number(filtroPeriodo.valor) || 2026 : 2026}
+        mesSelecionado={filtroPeriodo.tipo === "mes" ? filtroPeriodo.valor : undefined}
+        onSelecionarMes={(mKey) => {
+          setFiltroPeriodo({ tipo: "mes", valor: mKey });
+          onShowToast("info", `Painel sincronizado para o mês ${formatMonthYearFull(mKey)}`);
+        }}
+      />
 
       {/* Gráfico de Barras Recharts: Faltas e Picos de Ausência por Mês do Ano Corrente */}
       <GraficoFaltasRecharts
@@ -1185,6 +1319,17 @@ export const TabPainel: React.FC<TabPainelProps> = ({
         )}
       </div>
         </>
+      )}
+
+      {/* Modal de Detalhes da Métrica Executiva Geral (Ativos, Alerta, Saldo, Débito, Crédito) */}
+      {modalMetricaGeral && (
+        <ModalDetalhesMetricaGeral
+          tipo={modalMetricaGeral}
+          onClose={() => setModalMetricaGeral(null)}
+          state={state}
+          rotuloPeriodo={stats.rotuloPeriodo}
+          onSelecionarServidor={onSelecionarServidor}
+        />
       )}
 
       {/* Modal de Relação de Professores Ausentes */}

@@ -178,16 +178,19 @@ export const TabelaPericiaMedica: React.FC<TabelaPericiaMedicaProps> = ({
           </div>
         </div>
 
-        {/* 4 Cards de Indicadores Rápidos de Perícia */}
+        {/* 4 Cards de Indicadores Rápidos Interativos de Perícia */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
           {/* 1. Alerta Crítico (> 15 dias) */}
-          <div
+          <button
+            id="btn-kpi-pericia-critico"
+            type="button"
             onClick={() => setFiltroStatus("critico_pericia")}
-            className={`p-3 rounded-xl border transition-all cursor-pointer ${
+            className={`p-3 rounded-xl border text-left transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-red-500/40 ${
               filtroStatus === "critico_pericia"
-                ? "bg-red-50 dark:bg-red-950/50 border-red-400 ring-2 ring-red-400/40"
-                : "bg-red-50/60 dark:bg-red-950/20 border-red-200 dark:border-red-900/60 hover:bg-red-50"
+                ? "bg-red-50 dark:bg-red-950/50 border-red-400 ring-2 ring-red-400/40 shadow-xs"
+                : "bg-red-50/60 dark:bg-red-950/20 border-red-200 dark:border-red-900/60 hover:bg-red-50 hover:border-red-300"
             }`}
+            title="Clique para filtrar servidores com mais de 15 dias de atestado acumulados (perícia obrigatória)"
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-red-700 dark:text-red-400 flex items-center gap-1">
@@ -201,19 +204,27 @@ export const TabelaPericiaMedica: React.FC<TabelaPericiaMedicaProps> = ({
             <p className="text-xl sm:text-2xl font-black font-mono text-red-700 dark:text-red-300 mt-1">
               {stats.totalCriticosPericia}
             </p>
-            <span className="text-[10px] text-red-600 dark:text-red-400 block mt-0.5">
-              {stats.totalCriticosPericia === 1 ? "servidor exige encaminhamento" : "servidores exigem encaminhamento"}
-            </span>
-          </div>
+            <div className="flex items-center justify-between mt-0.5">
+              <span className="text-[10px] text-red-600 dark:text-red-400 truncate">
+                {stats.totalCriticosPericia === 1 ? "exige encaminhamento" : "exigem encaminhamento"}
+              </span>
+              <span className="text-[10px] font-bold text-red-700 dark:text-red-300 group-hover:underline shrink-0">
+                Ver casos →
+              </span>
+            </div>
+          </button>
 
           {/* 2. Em Atenção (8 a 15 dias) */}
-          <div
+          <button
+            id="btn-kpi-pericia-atencao"
+            type="button"
             onClick={() => setFiltroStatus("atencao")}
-            className={`p-3 rounded-xl border transition-all cursor-pointer ${
+            className={`p-3 rounded-xl border text-left transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-amber-500/40 ${
               filtroStatus === "atencao"
-                ? "bg-amber-50 dark:bg-amber-950/50 border-amber-400 ring-2 ring-amber-400/40"
-                : "bg-amber-50/60 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60 hover:bg-amber-50"
+                ? "bg-amber-50 dark:bg-amber-950/50 border-amber-400 ring-2 ring-amber-400/40 shadow-xs"
+                : "bg-amber-50/60 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60 hover:bg-amber-50 hover:border-amber-300"
             }`}
+            title="Clique para filtrar servidores em zona de atenção (8 a 15 dias de atestado)"
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1">
@@ -227,19 +238,27 @@ export const TabelaPericiaMedica: React.FC<TabelaPericiaMedicaProps> = ({
             <p className="text-xl sm:text-2xl font-black font-mono text-amber-700 dark:text-amber-300 mt-1">
               {stats.totalEmAtencao}
             </p>
-            <span className="text-[10px] text-amber-600 dark:text-amber-400 block mt-0.5">
-              próximos do limite anual
-            </span>
-          </div>
+            <div className="flex items-center justify-between mt-0.5">
+              <span className="text-[10px] text-amber-600 dark:text-amber-400 truncate">
+                próximos do limite
+              </span>
+              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 group-hover:underline shrink-0">
+                Ver casos →
+              </span>
+            </div>
+          </button>
 
           {/* 3. Em Repouso Médico Hoje */}
-          <div
+          <button
+            id="btn-kpi-pericia-repouso-hoje"
+            type="button"
             onClick={() => setFiltroStatus("em_repouso")}
-            className={`p-3 rounded-xl border transition-all cursor-pointer ${
+            className={`p-3 rounded-xl border text-left transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${
               filtroStatus === "em_repouso"
-                ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 ring-2 ring-emerald-400/40"
-                : "bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/60 hover:bg-emerald-50"
+                ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 ring-2 ring-emerald-400/40 shadow-xs"
+                : "bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/60 hover:bg-emerald-50 hover:border-emerald-300"
             }`}
+            title="Clique para filtrar apenas os servidores que estão de atestado médico hoje"
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
@@ -253,19 +272,27 @@ export const TabelaPericiaMedica: React.FC<TabelaPericiaMedicaProps> = ({
             <p className="text-xl sm:text-2xl font-black font-mono text-emerald-700 dark:text-emerald-300 mt-1">
               {stats.totalServidoresEmRepousoHoje}
             </p>
-            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block mt-0.5">
-              com atestado vigente hoje ({formatDateBR(hoje)})
-            </span>
-          </div>
+            <div className="flex items-center justify-between mt-0.5">
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 truncate">
+                atestado vigente hoje
+              </span>
+              <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 group-hover:underline shrink-0">
+                Ver lista →
+              </span>
+            </div>
+          </button>
 
           {/* 4. Total de Dias de Afastamento Concedidos */}
-          <div
+          <button
+            id="btn-kpi-pericia-todos"
+            type="button"
             onClick={() => setFiltroStatus("todos")}
-            className={`p-3 rounded-xl border transition-all cursor-pointer ${
+            className={`p-3 rounded-xl border text-left transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#165131]/40 ${
               filtroStatus === "todos"
-                ? "bg-neutral-100 dark:bg-neutral-800 border-neutral-400 ring-2 ring-neutral-400/40"
-                : "bg-neutral-50 dark:bg-[#252b21] border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100"
+                ? "bg-neutral-100 dark:bg-neutral-800 border-neutral-400 ring-2 ring-neutral-400/40 shadow-xs"
+                : "bg-neutral-50 dark:bg-[#252b21] border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 hover:border-neutral-300"
             }`}
+            title="Clique para limpar os filtros e ver todos os servidores afastados"
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-600 dark:text-neutral-400 flex items-center gap-1">
@@ -279,10 +306,15 @@ export const TabelaPericiaMedica: React.FC<TabelaPericiaMedicaProps> = ({
             <p className="text-xl sm:text-2xl font-black font-mono text-neutral-900 dark:text-neutral-100 mt-1">
               {stats.totalDiasAfastamentoGeral} <span className="text-xs font-normal">dias</span>
             </p>
-            <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block mt-0.5">
-              {stats.totalServidoresComAfastamento} servidores afastados no ano
-            </span>
-          </div>
+            <div className="flex items-center justify-between mt-0.5">
+              <span className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate">
+                {stats.totalServidoresComAfastamento} servidores afastados
+              </span>
+              <span className="text-[10px] font-bold text-neutral-700 dark:text-neutral-300 group-hover:underline shrink-0">
+                Ver todos →
+              </span>
+            </div>
+          </button>
         </div>
       </div>
 

@@ -197,21 +197,34 @@ export const Header: React.FC<HeaderProps> = ({
             {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-neutral-600" />}
           </button>
 
-          {/* Usuário Autenticado e Botão de Bloqueio/Logout */}
+          {/* Usuário Autenticado via Gmail e Botão de Bloqueio/Logout */}
           {authSession && onLogout && (
-            <div className="flex items-center gap-1 pl-1 border-l border-neutral-200 dark:border-neutral-800">
+            <div className="flex items-center gap-1.5 pl-1.5 border-l border-neutral-200 dark:border-neutral-800">
               <div
-                title={`Acesso Exclusivo: ${authSession.nome || "Márcio"} (${authSession.email})`}
-                className="hidden md:flex items-center gap-1.5 text-[11px] font-semibold text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-[#1a2f20] border border-emerald-200 dark:border-[#2f5c3a] px-2 py-1 rounded-lg"
+                title={`Acesso Autenticado via Gmail: ${authSession.nome || "Gestor"} (${authSession.email})`}
+                className="hidden sm:flex items-center gap-1.5 text-[11px] font-semibold text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-[#1a2f20] border border-emerald-200 dark:border-[#2f5c3a] px-2 py-1 rounded-lg"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span className="truncate max-w-[90px]">Márcio</span>
+                {authSession.fotoUrl ? (
+                  <img
+                    src={authSession.fotoUrl}
+                    alt={authSession.nome || "Avatar"}
+                    className="w-4 h-4 rounded-full object-cover shrink-0 ring-1 ring-emerald-500/40"
+                  />
+                ) : (
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                )}
+                <span className="truncate max-w-[110px]">
+                  {authSession.nome ? authSession.nome.split(" ")[0] : authSession.email.split("@")[0]}
+                </span>
+                <span className="text-[9px] font-mono px-1 py-0.2 bg-emerald-200/60 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 rounded font-normal">
+                  Gmail
+                </span>
               </div>
               <button
                 type="button"
                 id="btn-header-logout"
                 onClick={onLogout}
-                title="Bloquear sistema e encerrar sessão"
+                title={`Desconectar (${authSession.email})`}
                 className="p-1.5 sm:p-2 rounded-xl text-neutral-500 hover:text-rose-600 dark:text-neutral-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 active:scale-90 transition-all min-w-[36px] min-h-[36px] flex items-center justify-center cursor-pointer"
                 aria-label="Bloquear sistema e sair"
               >

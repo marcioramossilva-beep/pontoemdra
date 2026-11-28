@@ -1,11 +1,11 @@
 {
-  "version": "2.4.0",
-  "buildDate": "2026-09-11",
-  "releaseName": "Proteção Institucional & Alertas",
+  "version": "2.5.0",
+  "buildDate": "2026-09-14",
+  "releaseName": "Previsão de Ausências Futuras & Análise Mensal Recharts",
   "highlights": [
-    "Controle de Acesso Exclusivo com Google e Senha Master da Direção",
-    "Ocultação segura e sigilo de credenciais na interface",
-    "Alerta automático e detecção de novas atualizações (PWA)",
-    "Sincronização na nuvem com Firestore e persistência resiliente"
+    "Previsão de ausências futuras nos dias seguintes com gestão de substituições",
+    "Gráfico Recharts de distribuição mensal de horas extras e faltas acumuladas",
+    "Alerta proativo para possíveis atualizações com verificação e aplicação segura",
+    "Atribuição e histórico de substitutos para professores em afastamento"
   ]
 }

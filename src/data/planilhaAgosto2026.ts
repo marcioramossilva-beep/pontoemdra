@@ -1,4 +1,4 @@
-import { AppState, Funcionario, Registro } from "../types";
+import { AppState, Funcionario, Registro, Turno } from "../types";
 import { getRegistrosSetembro2026 } from "./lancamentosSetembro2026";
 
 /**
@@ -8,19 +8,30 @@ import { getRegistrosSetembro2026 } from "./lancamentosSetembro2026";
  * AMP DE SERVIDORES DO MÊS DE AGOSTO DE 2026
  */
 
+function inferirTurnoInicial(cargo: string): Turno {
+  const c = cargo.toLowerCase();
+  if (c.includes("1512") || c.includes("tarde") || c.includes("1509")) return "Tarde";
+  if (c.includes("noite") || c.includes("eja")) return "Noite";
+  if (c.includes("diretor") || c.includes("vice") || c.includes("1508 - d") || c.includes("1512 - vd")) return "Integral";
+  if (c.includes("extensão") || c.includes("extensao")) return "Extensão";
+  return "Manhã";
+}
+
 function makeFunc(
   id: string,
   bm: string,
   nome: string,
   cargo: string,
   lotacao: string = "EMDRA",
-  jornadaMin: number | null = null
+  jornadaMin: number | null = null,
+  turno?: Turno
 ): Funcionario {
   return {
     id,
     bm,
     nome,
     cargo,
+    turno: turno || inferirTurnoInicial(cargo),
     lotacao,
     jornadaMin,
     ativo: true,

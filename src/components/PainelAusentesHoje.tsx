@@ -15,21 +15,33 @@ import {
   AlertCircle,
   ExternalLink,
   RotateCcw,
+  Sparkles,
+  Trash2,
+  X,
 } from "lucide-react";
-import { AppState, Funcionario } from "../types";
+import { AppState, Funcionario, Registro } from "../types";
 import { addDaysUTC, formatDateBR, getTodayISO } from "../utils/dateUtils";
 import {
   calcularAusentesDoDia,
   ProfessorAusenteDia,
   ProfessorAtrasadoDia,
 } from "../utils/ausenciasDoDiaCalculations";
+import { PrevisaoAusenciasFuturas } from "./PrevisaoAusenciasFuturas";
+import { calcularPrevisaoAusenciasFuturas } from "../utils/previsaoAusenciasCalculations";
 
 interface PainelAusentesHojeProps {
   state: AppState;
   onNavegarParaRegistro?: (dataInicial?: string) => void;
   onSelecionarServidor?: (funcionarioId: string) => void;
   onAbrirVisaoCompleta?: () => void;
+  onAbrirPrevisaoFutura?: () => void;
+  onShowToast?: (tipo: "sucesso" | "erro" | "alerta" | "info", mensagem: string) => void;
+  onSalvarRegistros?: (novosRegistros: Registro[], novosFuncionarios: Funcionario[]) => Promise<boolean>;
+  onAtualizarSubstituto?: (registroIds: string[], novoSubstituto: string) => Promise<boolean>;
+  onExcluirRegistro?: (registroId: string) => Promise<boolean>;
+  onExcluirRegistrosEmLote?: (registroIds: string[]) => Promise<boolean>;
   modoCompacto?: boolean;
+  abaPadrao?: "dia" | "previsao";
 }
 
 export const PainelAusentesHoje: React.FC<PainelAusentesHojeProps> = ({
@@ -37,12 +49,41 @@ export const PainelAusentesHoje: React.FC<PainelAusentesHojeProps> = ({
   onNavegarParaRegistro,
   onSelecionarServidor,
   onAbrirVisaoCompleta,
+  onAbrirPrevisaoFutura,
+  onShowToast,
+  onSalvarRegistros,
+  onAtualizarSubstituto,
+  onExcluirRegistro,
+  onExcluirRegistrosEmLote,
   modoCompacto = false,
+  abaPadrao = "dia",
 }) => {
   const hojeISO = getTodayISO();
+  const [abaAtiva, setAbaAtiva] = useState<"dia" | "previsao">(abaPadrao);
   const [dataSelecionada, setDataSelecionada] = useState<string>(hojeISO);
   const [filtroTurno, setFiltroTurno] = useState<string>("todos");
   const [filtroTipo, setFiltroTipo] = useState<string>("todos");
+
+  // Estado para exclusão de falta/atestado
+  const [registroParaExcluir, setRegistroParaExcluir] = useState<{
+    registroId: string;
+    funcionarioNome: string;
+    funcionarioId: string;
+    dataBR: string;
+    dataISO: string;
+    tipoDescricao: string;
+    motivo: string;
+    registrosRelacionadosIds: string[];
+    ehMultiDias: boolean;
+  } | null>(null);
+  const [apagarTodosDiasAtestado, setApagarTodosDiasAtestado] = useState<boolean>(true);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
+
+  // Previsão rápida dos próximos 7 dias para badges e alertas
+  const previsao7dias = useMemo(
+    () => calcularPrevisaoAusenciasFuturas(state, 7, hojeISO, false),
+    [state, hojeISO]
+  );
 
   // Dados calculados para a data selecionada
   const resumo = useMemo(
@@ -61,6 +102,67 @@ export const PainelAusentesHoje: React.FC<PainelAusentesHojeProps> = ({
 
   const irParaAmanha = () => {
     setDataSelecionada(addDaysUTC(dataSelecionada, 1));
+  };
+
+  // Funções de Exclusão de Falta/Atestado/Atraso
+  const handleAbrirExclusaoAusencia = (prof: ProfessorAusenteDia) => {
+    const regAlvo = state.registros.find((r) => r.id === prof.registroId);
+    let registrosRelacionadosIds: string[] = [prof.registroId];
+
+    if (regAlvo) {
+      // Localiza outros registros do mesmo afastamento (mesmo funcionário e criadoEm próximo ou bloco)
+      const outros = state.registros.filter((r) => {
+        if (r.id === regAlvo.id || r.excluidoEm) return false;
+        if (r.funcionarioId !== regAlvo.funcionarioId) return false;
+        if (
+          regAlvo.criadoEm &&
+          r.criadoEm &&
+          Math.abs(new Date(r.criadoEm).getTime() - new Date(regAlvo.criadoEm).getTime()) < 60000
+        ) {
+          return true;
+        }
+        return false;
+      });
+      if (outros.length > 0) {
+        registrosRelacionadosIds = [regAlvo.id, ...outros.map((o) => o.id)];
+      }
+    }
+
+    setRegistroParaExcluir({
+      registroId: prof.registroId,
+      funcionarioNome: prof.funcionario.nome,
+      funcionarioId: prof.funcionario.id,
+      dataBR: formatDateBR(dataSelecionada),
+      dataISO: dataSelecionada,
+      tipoDescricao: prof.tipoDescricao,
+      motivo: prof.motivo,
+      registrosRelacionadosIds,
+      ehMultiDias: registrosRelacionadosIds.length > 1,
+    });
+    setApagarTodosDiasAtestado(registrosRelacionadosIds.length > 1);
+  };
+
+  const handleConfirmarExclusao = async () => {
+    if (!registroParaExcluir) return;
+    setIsDeleting(true);
+    try {
+      if (registroParaExcluir.ehMultiDias && apagarTodosDiasAtestado && onExcluirRegistrosEmLote) {
+        await onExcluirRegistrosEmLote(registroParaExcluir.registrosRelacionadosIds);
+      } else if (onExcluirRegistro) {
+        await onExcluirRegistro(registroParaExcluir.registroId);
+      }
+      if (onShowToast) {
+        onShowToast("sucesso", `Lançamento de ${registroParaExcluir.tipoDescricao} apagado com sucesso!`);
+      }
+      setRegistroParaExcluir(null);
+    } catch (err) {
+      console.error(err);
+      if (onShowToast) {
+        onShowToast("erro", "Erro ao apagar o lançamento.");
+      }
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   // Filtragem dos professores
@@ -215,6 +317,42 @@ export const PainelAusentesHoje: React.FC<PainelAusentesHojeProps> = ({
           </div>
         )}
 
+        {/* Banner de Previsão Futura dos Próximos Dias no Widget */}
+        <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200/80 dark:border-neutral-800 flex items-center justify-between gap-2 flex-wrap text-xs">
+          <div className="flex items-center gap-2">
+            <CalendarDays className="w-4 h-4 text-[#165131] dark:text-[#7ad48f] shrink-0" />
+            <span className="text-neutral-700 dark:text-neutral-300">
+              Previsão (próximos 7 dias):{" "}
+              <strong className="text-neutral-900 dark:text-neutral-100 font-bold">
+                {previsao7dias.totalAusenciasOcorrencias}{" "}
+                {previsao7dias.totalAusenciasOcorrencias === 1
+                  ? "ausência prevista"
+                  : "ausências previstas"}
+              </strong>
+              {previsao7dias.totalSubstituicoesPendentes > 0 && (
+                <span className="ml-1 text-amber-700 dark:text-amber-400 font-bold">
+                  ({previsao7dias.totalSubstituicoesPendentes} requerem substituto)
+                </span>
+              )}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (onAbrirPrevisaoFutura) {
+                onAbrirPrevisaoFutura();
+              } else if (onAbrirVisaoCompleta) {
+                setAbaAtiva("previsao");
+                onAbrirVisaoCompleta();
+              }
+            }}
+            className="text-xs font-bold text-[#165131] dark:text-[#7ad48f] hover:underline flex items-center gap-1 cursor-pointer ml-auto"
+          >
+            <span>Ver Previsão Futura →</span>
+          </button>
+        </div>
+
         {/* Rodapé do widget com atalho para a visão completa */}
         <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between gap-2 flex-wrap">
           <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
@@ -238,10 +376,77 @@ export const PainelAusentesHoje: React.FC<PainelAusentesHojeProps> = ({
   }
 
   // -------------------------------------------------------------
-  // MODO COMPLETO (VISÃO DEDICADA "AUSÊNCIAS DE HOJE")
+  // MODO COMPLETO (VISÃO DEDICADA "AUSÊNCIAS DE HOJE & PREVISÃO")
   // -------------------------------------------------------------
   return (
     <div id="painel-ausencias-hoje-completo" className="space-y-4">
+      {/* Seletor de Visão do Módulo: Hoje/Dia Específico vs Previsão Futura */}
+      <div className="flex items-center gap-2 p-1.5 bg-neutral-100 dark:bg-[#252b21] rounded-2xl border border-neutral-200/80 dark:border-neutral-800 no-print">
+        <button
+          id="btn-subtab-ausencias-dia"
+          type="button"
+          onClick={() => setAbaAtiva("dia")}
+          className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            abaAtiva === "dia"
+              ? "bg-[#165131] text-white shadow-xs"
+              : "text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/50"
+          }`}
+        >
+          <Calendar className="w-4 h-4" />
+          <span>Ausências do Dia (Hoje / Específico)</span>
+          <span
+            className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+              abaAtiva === "dia"
+                ? "bg-white/20 text-white"
+                : "bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
+            }`}
+          >
+            {resumo.totalAusentes}
+          </span>
+        </button>
+
+        <button
+          id="btn-subtab-previsao-futura"
+          type="button"
+          onClick={() => setAbaAtiva("previsao")}
+          className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            abaAtiva === "previsao"
+              ? "bg-[#165131] text-white shadow-xs"
+              : "text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/50"
+          }`}
+        >
+          <CalendarDays className="w-4 h-4" />
+          <span>Previsão de Ausências Futuras (Dias Seguintes)</span>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+              abaAtiva === "previsao"
+                ? "bg-white/20 text-white"
+                : previsao7dias.totalAusenciasOcorrencias > 0
+                ? "bg-amber-500 text-white shadow-xs"
+                : "bg-emerald-600 text-white"
+            }`}
+          >
+            {previsao7dias.totalAusenciasOcorrencias} previstas
+          </span>
+        </button>
+      </div>
+
+      {abaAtiva === "previsao" ? (
+        <PrevisaoAusenciasFuturas
+          state={state}
+          onShowToast={onShowToast}
+          onSalvarRegistros={onSalvarRegistros}
+          onAtualizarSubstituto={onAtualizarSubstituto}
+          onExcluirRegistro={onExcluirRegistro}
+          onExcluirRegistrosEmLote={onExcluirRegistrosEmLote}
+          onNavegarParaDiaEspecifico={(dataISO) => {
+            setDataSelecionada(dataISO);
+            setAbaAtiva("dia");
+          }}
+          onSelecionarServidor={onSelecionarServidor}
+        />
+      ) : (
+        <>
       {/* Barra de Controle de Data e Ações Rápidas */}
       <div className="bg-white dark:bg-[#1e221b] p-3.5 sm:p-4 rounded-2xl border border-[#ccd8bf] dark:border-[#384433] shadow-2xs space-y-3 no-print">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -385,15 +590,21 @@ export const PainelAusentesHoje: React.FC<PainelAusentesHojeProps> = ({
         </p>
       </div>
 
-      {/* Cartões de Métricas do Dia */}
+      {/* Cartões de Métricas do Dia — Clicáveis para Filtrar e Ver Detalhes */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         {/* Total Geral de Ausentes */}
-        <div
-          className={`p-3.5 rounded-2xl border shadow-2xs ${
+        <button
+          id="btn-card-filtro-total-ausentes"
+          type="button"
+          onClick={() => setFiltroTipo("todos")}
+          className={`p-3.5 rounded-2xl border shadow-2xs text-left cursor-pointer transition-all hover:shadow-md group focus:outline-none ${
+            filtroTipo === "todos" ? "ring-2 ring-[#165131]" : ""
+          } ${
             resumo.totalAusentes > 0
               ? "bg-amber-50/70 dark:bg-amber-950/20 border-amber-200/80 dark:border-amber-900/40 text-amber-900 dark:text-amber-200"
               : "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-900/40 text-emerald-900 dark:text-emerald-200"
           }`}
+          title="Clique para ver todos os ausentes do dia"
         >
           <span className="text-[10px] uppercase font-bold tracking-wider block opacity-75">
             Total Ausentes Hoje
@@ -406,15 +617,25 @@ export const PainelAusentesHoje: React.FC<PainelAusentesHojeProps> = ({
               {resumo.totalAusentes === 1 ? "servidor" : "servidores"}
             </span>
           </div>
-          <span className="text-[10px] block mt-1 opacity-70">
+          <span className="text-[10px] block mt-1 opacity-70 group-hover:underline">
             {resumo.totalAusentes === 0
               ? "Quadro 100% presente"
-              : "Requer atenção pedagógica"}
+              : "Clique para listar todos →"}
           </span>
-        </div>
+        </button>
 
         {/* Atestados Médicos / Licenças */}
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1e221b] border border-[#c4e4c4] dark:border-[#2b4f31] shadow-2xs">
+        <button
+          id="btn-card-filtro-atestados"
+          type="button"
+          onClick={() => setFiltroTipo(filtroTipo === "atestados" ? "todos" : "atestados")}
+          className={`p-3.5 rounded-2xl bg-white dark:bg-[#1e221b] border shadow-2xs text-left cursor-pointer transition-all hover:shadow-md group focus:outline-none ${
+            filtroTipo === "atestados"
+              ? "border-emerald-600 ring-2 ring-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/30"
+              : "border-[#c4e4c4] dark:border-[#2b4f31]"
+          }`}
+          title="Clique para filtrar apenas atestados médicos e licenças"
+        >
           <span className="text-[10px] uppercase font-bold tracking-wider text-[#2e7d32] dark:text-[#7ad48f] block">
             Atestados & Licenças
           </span>
@@ -424,13 +645,23 @@ export const PainelAusentesHoje: React.FC<PainelAusentesHojeProps> = ({
             </span>
             <span className="text-xs font-semibold text-neutral-400">abonados</span>
           </div>
-          <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block mt-1">
-            Com respaldo médico legal
+          <span className="text-[10px] text-emerald-700 dark:text-emerald-400 block mt-1 group-hover:underline">
+            {filtroTipo === "atestados" ? "✓ Filtrando atestados" : "Ver atestados →"}
           </span>
-        </div>
+        </button>
 
         {/* Faltas Não Abonadas (Com débito) */}
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1e221b] border border-[#ecc5b6] dark:border-[#5a2e21] shadow-2xs">
+        <button
+          id="btn-card-filtro-faltas"
+          type="button"
+          onClick={() => setFiltroTipo(filtroTipo === "faltas" ? "todos" : "faltas")}
+          className={`p-3.5 rounded-2xl bg-white dark:bg-[#1e221b] border shadow-2xs text-left cursor-pointer transition-all hover:shadow-md group focus:outline-none ${
+            filtroTipo === "faltas"
+              ? "border-rose-600 ring-2 ring-rose-500 bg-rose-50/30 dark:bg-rose-950/30"
+              : "border-[#ecc5b6] dark:border-[#5a2e21]"
+          }`}
+          title="Clique para filtrar apenas faltas com débito"
+        >
           <span className="text-[10px] uppercase font-bold tracking-wider text-[#b84a28] dark:text-[#f0896e] block">
             Faltas Não Abonadas
           </span>
@@ -440,13 +671,24 @@ export const PainelAusentesHoje: React.FC<PainelAusentesHojeProps> = ({
             </span>
             <span className="text-xs font-semibold text-neutral-400">com débito</span>
           </div>
-          <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block mt-1">
-            Geram desconto de jornada
+          <span className="text-[10px] text-[#b84a28] dark:text-[#f0896e] block mt-1 group-hover:underline">
+            {filtroTipo === "faltas" ? "✓ Filtrando faltas" : "Ver faltas →"}
           </span>
-        </div>
+        </button>
 
         {/* Atrasos / Saídas */}
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1e221b] border border-neutral-200/80 dark:border-neutral-800 shadow-2xs">
+        <button
+          id="btn-card-filtro-atrasos"
+          type="button"
+          onClick={() => {
+            const el = document.getElementById("secao-atrasos-hoje");
+            if (el) {
+              el.scrollIntoView({ behavior: "smooth" });
+            }
+          }}
+          className="p-3.5 rounded-2xl bg-white dark:bg-[#1e221b] border border-neutral-200/80 dark:border-neutral-800 shadow-2xs text-left cursor-pointer transition-all hover:shadow-md group focus:outline-none hover:border-neutral-400"
+          title="Clique para rolar até a relação de atrasos do dia"
+        >
           <span className="text-[10px] uppercase font-bold tracking-wider text-neutral-500 dark:text-neutral-400 block">
             Atrasos no Dia
           </span>
@@ -456,10 +698,10 @@ export const PainelAusentesHoje: React.FC<PainelAusentesHojeProps> = ({
             </span>
             <span className="text-xs font-semibold text-neutral-400">ocorrências</span>
           </div>
-          <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block mt-1">
-            Chegada tardia ou saída
+          <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block mt-1 group-hover:underline">
+            Ver relação de atrasos →
           </span>
-        </div>
+        </button>
       </div>
 
       {/* Barra de Filtros Internos (Turno e Tipo) */}
@@ -658,16 +900,30 @@ export const PainelAusentesHoje: React.FC<PainelAusentesHojeProps> = ({
                     )}
                   </div>
 
-                  {onSelecionarServidor && (
-                    <button
-                      type="button"
-                      onClick={() => onSelecionarServidor(prof.funcionario.id)}
-                      className="text-xs font-semibold text-[#165131] dark:text-[#7ad48f] hover:underline flex items-center gap-1 cursor-pointer no-print"
-                    >
-                      <span>Ver Ficha / Saldo</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </button>
-                  )}
+                  <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2">
+                    {onSelecionarServidor && (
+                      <button
+                        type="button"
+                        onClick={() => onSelecionarServidor(prof.funcionario.id)}
+                        className="text-xs font-semibold text-[#165131] dark:text-[#7ad48f] hover:underline flex items-center gap-1 cursor-pointer no-print"
+                      >
+                        <span>Ficha / Saldo</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </button>
+                    )}
+
+                    {onExcluirRegistro && (
+                      <button
+                        type="button"
+                        onClick={() => handleAbrirExclusaoAusencia(prof)}
+                        className="py-1 px-2.5 text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-xl border border-rose-200 dark:border-rose-900/50 flex items-center gap-1.5 transition-colors cursor-pointer no-print shadow-2xs"
+                        title="Apagar este lançamento de falta ou atestado"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Apagar Falta / Atestado</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
@@ -703,10 +959,34 @@ export const PainelAusentesHoje: React.FC<PainelAusentesHojeProps> = ({
                   </p>
                 </div>
 
-                <div className="text-right shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   <span className="font-mono font-bold text-xs text-orange-700 dark:text-orange-400 bg-orange-100 dark:bg-orange-950 px-2 py-0.5 rounded-lg border border-orange-200 dark:border-orange-800">
                     +{atraso.minutosAtraso} min
                   </span>
+
+                  {onExcluirRegistro && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRegistroParaExcluir({
+                          registroId: atraso.registroId,
+                          funcionarioNome: atraso.funcionario.nome,
+                          funcionarioId: atraso.funcionario.id,
+                          dataBR: formatDateBR(dataSelecionada),
+                          dataISO: dataSelecionada,
+                          tipoDescricao: "Atraso no Horário",
+                          motivo: `${atraso.motivo} (${atraso.minutosAtraso} min)`,
+                          registrosRelacionadosIds: [atraso.registroId],
+                          ehMultiDias: false,
+                        });
+                        setApagarTodosDiasAtestado(false);
+                      }}
+                      className="p-1.5 text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                      title="Apagar este registro de atraso"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -725,6 +1005,100 @@ export const PainelAusentesHoje: React.FC<PainelAusentesHojeProps> = ({
           <p className="text-neutral-500">Escola Municipal Deputado Renato Azeredo</p>
         </div>
       </div>
+
+      {/* Modal de Confirmação para Apagar Falta / Atestado / Atraso */}
+      {registroParaExcluir && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white dark:bg-[#1e221b] text-neutral-800 dark:text-neutral-100 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-neutral-200 dark:border-neutral-700 relative animate-in zoom-in-95 space-y-4">
+            <button
+              onClick={() => setRegistroParaExcluir(null)}
+              className="absolute top-3 right-3 sm:top-4 sm:right-4 p-2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 rounded-xl cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 shrink-0">
+                <Trash2 className="w-5 h-5 sm:w-6 sm:h-6" />
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-bold font-serif leading-snug">
+                  Apagar {registroParaExcluir.tipoDescricao}
+                </h3>
+                <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300 mt-0.5">
+                  Deseja realmente cancelar este lançamento de <strong>{registroParaExcluir.funcionarioNome}</strong>?
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3 bg-neutral-50 dark:bg-[#252b21] rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs space-y-1.5">
+              <p>
+                <strong>Data de Referência:</strong> {registroParaExcluir.dataBR}
+              </p>
+              <p>
+                <strong>Motivo / Observação:</strong> {registroParaExcluir.motivo || "Sem observação"}
+              </p>
+              <p className="text-[11px] text-neutral-500">
+                💡 O banco de horas e o registro de frequência do servidor serão recalculados imediatamente.
+              </p>
+            </div>
+
+            {registroParaExcluir.ehMultiDias && (
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-xl border border-amber-200 dark:border-amber-800 text-xs space-y-2">
+                <span className="font-bold text-amber-900 dark:text-amber-200 block">
+                  Atestado com múltiplos dias detectado:
+                </span>
+                <p className="text-amber-800 dark:text-amber-300">
+                  Este lançamento faz parte de um período com {registroParaExcluir.registrosRelacionadosIds.length} dias cadastrados.
+                </p>
+                <div className="space-y-1 pt-1">
+                  <label className="flex items-center gap-2 cursor-pointer font-medium">
+                    <input
+                      type="radio"
+                      name="escopoExclusao"
+                      checked={apagarTodosDiasAtestado}
+                      onChange={() => setApagarTodosDiasAtestado(true)}
+                      className="text-rose-600 focus:ring-rose-500"
+                    />
+                    <span>Apagar todo o período deste atestado ({registroParaExcluir.registrosRelacionadosIds.length} dias)</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer font-medium">
+                    <input
+                      type="radio"
+                      name="escopoExclusao"
+                      checked={!apagarTodosDiasAtestado}
+                      onChange={() => setApagarTodosDiasAtestado(false)}
+                      className="text-rose-600 focus:ring-rose-500"
+                    />
+                    <span>Apagar apenas o registro deste dia ({registroParaExcluir.dataBR})</span>
+                  </label>
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-800">
+              <button
+                type="button"
+                onClick={() => setRegistroParaExcluir(null)}
+                className="px-4 py-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmarExclusao}
+                className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isDeleting ? "Apagando..." : "Sim, Apagar Lançamento"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+        </>
+      )}
     </div>
   );
 };

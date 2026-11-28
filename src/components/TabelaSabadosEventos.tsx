@@ -323,10 +323,23 @@ export const TabelaSabadosEventos: React.FC<TabelaSabadosEventosProps> = ({
         </div>
       </div>
 
-      {/* Cards de Métricas & Indicadores Executivos (KPIs) */}
+      {/* Cards de Métricas & Indicadores Executivos Interativos (KPIs com clique para alternar visão ou filtrar) */}
       <div id="cards-kpi-sabados" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Card 1: Total de Eventos 2026 */}
-        <div className="bg-white dark:bg-[#1e221b] p-4 rounded-2xl border border-[#ccd8bf] dark:border-[#384433] shadow-2xs">
+        <button
+          id="btn-kpi-sabados-total-eventos"
+          type="button"
+          onClick={() => {
+            setModoVisao("eventos");
+            setFiltroStatus("todos");
+          }}
+          className={`p-4 rounded-2xl border text-left cursor-pointer transition-all group focus:outline-none focus:ring-2 focus:ring-[#165131]/40 ${
+            modoVisao === "eventos" && filtroStatus === "todos"
+              ? "bg-white dark:bg-[#1e221b] border-[#165131] dark:border-[#7ad48f] shadow-xs"
+              : "bg-white dark:bg-[#1e221b] border-[#ccd8bf] dark:border-[#384433] hover:border-[#165131]/60 hover:shadow-xs"
+          }`}
+          title="Clique para ver o calendário e lista completa de eventos"
+        >
           <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400 mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider">Eventos no Calendário</span>
             <CalendarCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -337,17 +350,31 @@ export const TabelaSabadosEventos: React.FC<TabelaSabadosEventosProps> = ({
             </span>
             <span className="text-xs text-neutral-500 dark:text-neutral-400">programados</span>
           </div>
-          <div className="mt-2 text-[11px] text-neutral-600 dark:text-neutral-300 flex items-center gap-1.5 flex-wrap">
+          <div className="mt-2 text-[11px] text-neutral-600 dark:text-neutral-300 flex items-center justify-between gap-1.5 flex-wrap">
             <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-              {stats.totalRealizados} realizados
+              {stats.totalRealizados} realizados • {stats.totalPrevistos} previstos
             </span>
-            <span>•</span>
-            <span className="text-amber-600 dark:text-amber-400">{stats.totalPrevistos} previstos</span>
+            <span className="text-[10px] font-bold text-[#165131] dark:text-[#7ad48f] group-hover:underline">
+              Ver todos →
+            </span>
           </div>
-        </div>
+        </button>
 
         {/* Card 2: Carga Horária Cumprida */}
-        <div className="bg-white dark:bg-[#1e221b] p-4 rounded-2xl border border-[#ccd8bf] dark:border-[#384433] shadow-2xs">
+        <button
+          id="btn-kpi-sabados-carga-cumprida"
+          type="button"
+          onClick={() => {
+            setModoVisao("eventos");
+            setFiltroStatus("realizado");
+          }}
+          className={`p-4 rounded-2xl border text-left cursor-pointer transition-all group focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${
+            modoVisao === "eventos" && filtroStatus === "realizado"
+              ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-600 dark:border-blue-400 shadow-xs"
+              : "bg-white dark:bg-[#1e221b] border-[#ccd8bf] dark:border-[#384433] hover:border-blue-500 hover:shadow-xs"
+          }`}
+          title="Clique para filtrar apenas os sábados e eventos já realizados com carga cumprida"
+        >
           <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400 mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider">Carga Horária Cumprida</span>
             <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -360,13 +387,28 @@ export const TabelaSabadosEventos: React.FC<TabelaSabadosEventosProps> = ({
               de {Math.round(stats.cargaHorariaTotalPlanejadaMin / 60)}h planejadas
             </span>
           </div>
-          <div className="mt-2 text-[11px] text-neutral-500 dark:text-neutral-400">
-            {stats.totalSabadosLetivos} sábados de reposição letiva oficial LDB
+          <div className="mt-2 text-[11px] text-neutral-500 dark:text-neutral-400 flex items-center justify-between">
+            <span>{stats.totalSabadosLetivos} sábados de reposição LDB</span>
+            <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 group-hover:underline">
+              Realizados →
+            </span>
           </div>
-        </div>
+        </button>
 
         {/* Card 3: Taxa de Assiduidade da Equipe */}
-        <div className="bg-white dark:bg-[#1e221b] p-4 rounded-2xl border border-[#ccd8bf] dark:border-[#384433] shadow-2xs">
+        <button
+          id="btn-kpi-sabados-assiduidade-equipe"
+          type="button"
+          onClick={() => {
+            setModoVisao("servidores");
+          }}
+          className={`p-4 rounded-2xl border text-left cursor-pointer transition-all group focus:outline-none focus:ring-2 focus:ring-purple-500/40 ${
+            modoVisao === "servidores"
+              ? "bg-purple-50/50 dark:bg-purple-950/20 border-purple-600 dark:border-purple-400 shadow-xs"
+              : "bg-white dark:bg-[#1e221b] border-[#ccd8bf] dark:border-[#384433] hover:border-purple-500 hover:shadow-xs"
+          }`}
+          title="Clique para abrir o Quadro de Frequência individual por Servidor"
+        >
           <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400 mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider">Assiduidade da Equipe</span>
             <Users className="w-4 h-4 text-purple-600 dark:text-purple-400" />
@@ -377,20 +419,34 @@ export const TabelaSabadosEventos: React.FC<TabelaSabadosEventosProps> = ({
             </span>
             <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">presença média</span>
           </div>
-          <div className="mt-2 text-[11px] text-neutral-500 dark:text-neutral-400">
-            {funcionariosAtivos.length} servidores docentes e operacionais
+          <div className="mt-2 text-[11px] text-neutral-500 dark:text-neutral-400 flex items-center justify-between">
+            <span>{funcionariosAtivos.length} servidores docentes</span>
+            <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400 group-hover:underline">
+              Quadro por Servidor →
+            </span>
           </div>
-        </div>
+        </button>
 
         {/* Card 4: Próximo Evento / Sábado */}
-        <div className="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-[#1b2b20] dark:to-[#172e21] p-4 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 shadow-2xs">
+        <button
+          id="btn-kpi-sabados-proximo-evento"
+          type="button"
+          onClick={() => {
+            if (stats.proximoEvento) {
+              setModoVisao("eventos");
+              setEventoExpandidoId(stats.proximoEvento.id);
+            }
+          }}
+          className="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-[#1b2b20] dark:to-[#172e21] p-4 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 shadow-2xs hover:border-emerald-400 dark:hover:border-emerald-600 text-left cursor-pointer transition-all group focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+          title="Clique para destacar os detalhes do próximo evento no calendário"
+        >
           <div className="flex items-center justify-between text-emerald-800 dark:text-emerald-300 mb-2">
             <span className="text-xs font-bold uppercase tracking-wider">Próximo Evento</span>
             <PartyPopper className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
           {stats.proximoEvento ? (
             <div>
-              <div className="font-bold text-sm text-neutral-900 dark:text-white line-clamp-1">
+              <div className="font-bold text-sm text-neutral-900 dark:text-white line-clamp-1 group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors">
                 {stats.proximoEvento.titulo}
               </div>
               <div className="flex items-center gap-1.5 mt-1 text-xs text-emerald-800 dark:text-emerald-300 font-medium">
@@ -406,13 +462,16 @@ export const TabelaSabadosEventos: React.FC<TabelaSabadosEventosProps> = ({
                   </span>
                 )}
               </div>
+              <div className="mt-2 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 group-hover:underline">
+                Ver detalhes do evento →
+              </div>
             </div>
           ) : (
             <div className="text-xs text-neutral-500 dark:text-neutral-400">
               Nenhum evento futuro agendado para este ano letivo.
             </div>
           )}
-        </div>
+        </button>
       </div>
 
       {/* Seletor de Modo de Visualização: Por Eventos vs Por Servidor */}

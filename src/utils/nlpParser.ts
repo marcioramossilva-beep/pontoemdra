@@ -129,8 +129,31 @@ export function parseTextLocally(
     let tipo: TipoRegistro = "atraso";
     let abonada: boolean | null = null;
 
-    const isAtestado = normSentenca.includes("atestado") || normSentenca.includes("licenca") || normSentenca.includes("medico") || normSentenca.includes("declaracao");
-    const isFalta = normSentenca.includes("falta") || normSentenca.includes("faltou") || isAtestado;
+    const isTre =
+      normSentenca.includes("tre") ||
+      normSentenca.includes("eleitoral") ||
+      normSentenca.includes("justica eleitoral") ||
+      normSentenca.includes("justiça eleitoral") ||
+      normSentenca.includes("eleicao") ||
+      normSentenca.includes("eleição") ||
+      normSentenca.includes("mesario") ||
+      normSentenca.includes("mesário");
+
+    const isAtestado =
+      normSentenca.includes("atestado") ||
+      normSentenca.includes("licenca") ||
+      normSentenca.includes("medico") ||
+      normSentenca.includes("declaracao") ||
+      isTre;
+
+    const isFalta =
+      normSentenca.includes("falta") ||
+      normSentenca.includes("faltou") ||
+      normSentenca.includes("ausente") ||
+      normSentenca.includes("ausencia") ||
+      normSentenca.includes("folga") ||
+      isAtestado;
+
     const isSaida = normSentenca.includes("saida") || normSentenca.includes("saiu") || normSentenca.includes("cedo");
     const isCredito = normSentenca.includes("compensou") || normSentenca.includes("hora extra") || normSentenca.includes("trabalhou a mais") || normSentenca.includes("sabado letivo") || normSentenca.includes("credito");
     const isDebito = normSentenca.includes("vai repor") || normSentenca.includes("repor depois") || normSentenca.includes("a compensar") || normSentenca.includes("debito");
@@ -138,7 +161,7 @@ export function parseTextLocally(
 
     if (isFalta) {
       tipo = "falta";
-      abonada = isAtestado || normSentenca.includes("abonad");
+      abonada = isAtestado || normSentenca.includes("abonad") || isTre;
     } else if (isSaida) {
       tipo = "saida_antecipada";
     } else if (isCredito) {
@@ -174,7 +197,9 @@ export function parseTextLocally(
 
     // Observação padrão
     let observacao = sentenca;
-    if (isAtestado) {
+    if (isTre) {
+      observacao = "TRE - Ausência Justificada (Folga Eleitoral)";
+    } else if (isAtestado) {
       observacao = "Atestado médico";
     } else if (tipo === "atraso") {
       observacao = "Atraso na entrada";
@@ -197,7 +222,7 @@ export function parseTextLocally(
       data,
       minutos,
       abonada,
-      impactoBanco: true, // padrão: vai para o banco a menos que o usuário mude na revisão
+      impactoBanco: isTre ? false : true, // Para TRE/eleitoral, ausência justificada sem débito
       duracaoDias,
       observacao,
       avisoMatch: !matchInfo.funcionario ? "Funcionário não encontrado no cadastro. Um novo cadastro será criado se confirmado." : undefined,

@@ -111,7 +111,16 @@ export async function logoutAdmin(): Promise<void> {
 }
 
 /**
- * Realiza login via Google garantindo que SOMENTE o Márcio tenha acesso
+ * Valida se um determinado e-mail pertence ao domínio oficial do Gmail (@gmail.com ou @googlemail.com)
+ */
+export function isGmailAddress(email?: string | null): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  return normalized.endsWith("@gmail.com") || normalized.endsWith("@googlemail.com");
+}
+
+/**
+ * Realiza login via Google garantindo acesso SOMENTE via Gmail (@gmail.com)
  */
 export async function signInWithGoogleAdmin(remember: boolean = true): Promise<AuthSession> {
   const provider = new GoogleAuthProvider();
@@ -127,28 +136,29 @@ export async function signInWithGoogleAdmin(remember: boolean = true): Promise<A
     const code = err?.code || "";
     if (code === "auth/popup-blocked" || code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
       throw new Error(
-        "A janela de login do Google foi bloqueada ou fechada. Caso esteja no aplicativo ou em tela dividida, você pode entrar instantaneamente usando a Senha Master da Direção abaixo!"
+        "A janela de autenticação do Gmail foi fechada ou bloqueada pelo navegador. Por favor, clique novamente para entrar via Gmail."
       );
     }
-    throw new Error(err?.message || "Não foi possível concluir o login com o Google. Tente novamente ou use a Senha Master.");
+    throw new Error(err?.message || "Não foi possível concluir o login com o Gmail. Tente novamente.");
   }
 
   const userEmail = (user.email || "").trim().toLowerCase();
-  const expectedEmail = ADMIN_EMAIL.trim().toLowerCase();
 
-  // Validação estrita de e-mail: Somente Márcio Ramos Silva tem permissão
-  if (userEmail !== expectedEmail) {
+  // Validação estrita: O acesso é permitido SOMENTE via conta Gmail
+  if (!isGmailAddress(userEmail)) {
     await firebaseSignOut(auth);
     throw new Error(
-      `Acesso Negado: A conta Google "${user.email}" não está autorizada a acessar o Ponto da EMDRA. O acesso é estritamente restrito ao gestor institucional (${ADMIN_EMAIL}).`
+      `Acesso Negado: O sistema aceita exclusivamente login com contas Gmail (@gmail.com). A conta Google "${user.email}" não é um e-mail do Gmail.`
     );
   }
+
+  const isMarcioAdmin = userEmail === ADMIN_EMAIL.toLowerCase();
 
   const session: AuthSession = {
     autenticado: true,
     tipo: "google",
     email: user.email || ADMIN_EMAIL,
-    nome: user.displayName || ADMIN_NAME,
+    nome: user.displayName || (isMarcioAdmin ? ADMIN_NAME : userEmail.split("@")[0]),
     fotoUrl: user.photoURL || null,
     autenticadoEm: new Date().toISOString(),
   };
@@ -156,6 +166,8 @@ export async function signInWithGoogleAdmin(remember: boolean = true): Promise<A
   saveAuthSession(session, remember);
   return session;
 }
+
+export const signInWithGmail = signInWithGoogleAdmin;
 
 /**
  * Valida a Senha Master da Direção

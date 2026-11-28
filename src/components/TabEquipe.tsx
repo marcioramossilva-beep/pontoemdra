@@ -13,16 +13,25 @@ import {
   ArrowUpDown,
   Filter,
   CalendarDays,
+  Pencil,
+  FileSpreadsheet,
+  X,
+  Stethoscope,
+  CalendarPlus,
+  Plus,
 } from "lucide-react";
 import { AppState, Funcionario, Registro } from "../types";
 import { formatMinutes, formatDateBR } from "../utils/dateUtils";
 import { ModalRelatorioMensalLista } from "./ModalRelatorioMensalLista";
+import { ModalEditarRegistro } from "./ModalEditarRegistro";
+import { ModalLancarFaltaAtraso } from "./ModalLancarFaltaAtraso";
 import {
   calcularSaldoFuncionario,
   calcularEfeitoRegistro,
   calcularMetricasMesFuncionario,
   calcularAusenciasFuncionario,
   calcularConsolidadoPorMesEAno,
+  encontrarRegistrosRelacionadosAtestado,
   ResumoAusenciasFuncionario,
   FiltroPeriodo,
 } from "../utils/calculations";
@@ -30,9 +39,16 @@ import {
 interface TabEquipeProps {
   state: AppState;
   onExcluirRegistro: (registroId: string) => Promise<boolean>;
+  onExcluirRegistrosEmLote?: (registroIds: string[]) => Promise<boolean>;
   onRequestExclusaoForte: (funcionario: Funcionario, totalRegistros: number) => void;
   onAlternarAtivo: (funcionarioId: string) => Promise<boolean>;
   onShowToast: (tipo: "sucesso" | "erro" | "alerta" | "info", mensagem: string) => void;
+  onEditarRegistro?: (registroAtualizado: Registro) => Promise<boolean>;
+  onNavegarParaRelatorios?: (funcionarioId?: string) => void;
+  onSalvarRegistros?: (
+    novosRegistros: Registro[],
+    novosFuncionarios: Funcionario[]
+  ) => Promise<boolean>;
 }
 
 type FiltroStatus =
@@ -54,13 +70,18 @@ type CriterioOrdenacao =
 export const TabEquipe: React.FC<TabEquipeProps> = ({
   state,
   onExcluirRegistro,
+  onExcluirRegistrosEmLote,
   onRequestExclusaoForte,
   onAlternarAtivo,
   onShowToast,
+  onEditarRegistro,
+  onNavegarParaRelatorios,
+  onSalvarRegistros,
 }) => {
   const [busca, setBusca] = useState<string>("");
   const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>("todos");
   const [criterioOrdenacao, setCriterioOrdenacao] = useState<CriterioOrdenacao>("nome");
+  const [funcionarioParaLancamento, setFuncionarioParaLancamento] = useState<Funcionario | null>(null);
   const [filtroPeriodo, setFiltroPeriodo] = useState<FiltroPeriodo>({
     tipo: "todos",
     valor: "todos",
@@ -71,6 +92,83 @@ export const TabEquipe: React.FC<TabEquipeProps> = ({
   >({});
   const [showModalRelatorio, setShowModalRelatorio] = useState(false);
   const [mesModalRelatorio, setMesModalRelatorio] = useState<string>("2026-09");
+  const [registroParaEdicao, setRegistroParaEdicao] = useState<Registro | null>(null);
+
+  // Estado para exclusão com modal de confirmação e suporte a atestados de múltiplos dias
+  const [registroParaExcluir, setRegistroParaExcluir] = useState<{
+    registroId: string;
+    funcionarioNome: string;
+    funcionarioId: string;
+    dataBR: string;
+    dataISO: string;
+    tipoDescricao: string;
+    motivo: string;
+    registrosRelacionadosIds: string[];
+    ehMultiDias: boolean;
+  } | null>(null);
+  const [apagarTodosDiasAtestado, setApagarTodosDiasAtestado] = useState<boolean>(true);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
+
+  const handleAbrirExclusaoRegistro = (reg: Registro, funcionarioNome: string) => {
+    const relacionados = encontrarRegistrosRelacionadosAtestado(reg, state.registros);
+    const relatedIds = relacionados.map((r) => r.id);
+
+    let tipoDescricao = "Ocorrência";
+    if (reg.tipo === "falta") {
+      if (reg.observacao?.toLowerCase().includes("tre") || reg.observacao?.toLowerCase().includes("eleitoral")) {
+        tipoDescricao = "Folga / Convocação Eleitoral TRE";
+      } else if (reg.abonada) {
+        tipoDescricao = "Atestado Médico / Falta Abonada";
+      } else if (reg.impactoBanco === false) {
+        tipoDescricao = "Falta Assumida (Desconto em Folha)";
+      } else {
+        tipoDescricao = "Falta com Débito no Banco";
+      }
+    } else if (reg.tipo === "atraso") {
+      tipoDescricao = `Atraso (${reg.minutos || 0} min)`;
+    } else if (reg.tipo === "saida_antecipada") {
+      tipoDescricao = `Saída Antecipada (${reg.minutos || 0} min)`;
+    } else if (reg.tipo === "negociacao_credito") {
+      tipoDescricao = "Compensação de Crédito";
+    }
+
+    setRegistroParaExcluir({
+      registroId: reg.id,
+      funcionarioNome,
+      funcionarioId: reg.funcionarioId,
+      dataBR: formatDateBR(reg.data),
+      dataISO: reg.data,
+      tipoDescricao,
+      motivo: reg.observacao || "Sem observação",
+      registrosRelacionadosIds: relatedIds,
+      ehMultiDias: relatedIds.length > 1,
+    });
+    setApagarTodosDiasAtestado(relatedIds.length > 1);
+  };
+
+  const handleConfirmarExclusao = async () => {
+    if (!registroParaExcluir) return;
+    setIsDeleting(true);
+    try {
+      if (registroParaExcluir.ehMultiDias && apagarTodosDiasAtestado && onExcluirRegistrosEmLote) {
+        await onExcluirRegistrosEmLote(registroParaExcluir.registrosRelacionadosIds);
+      } else if (onExcluirRegistro) {
+        await onExcluirRegistro(registroParaExcluir.registroId);
+      } else if (onExcluirRegistrosEmLote) {
+        await onExcluirRegistrosEmLote([registroParaExcluir.registroId]);
+      }
+      onShowToast(
+        "sucesso",
+        `Lançamento de ${registroParaExcluir.tipoDescricao} apagado com sucesso!`
+      );
+      setRegistroParaExcluir(null);
+    } catch (err) {
+      console.error(err);
+      onShowToast("erro", "Erro ao apagar o lançamento.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const dadosConsolidados = calcularConsolidadoPorMesEAno(state);
   const funcionariosAtivos = state.funcionarios.filter((f) => f.ativo);
@@ -373,20 +471,45 @@ export const TabEquipe: React.FC<TabEquipeProps> = ({
         <span className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">
           Exibindo <strong>{filtrados.length}</strong> de {funcionariosAtivos.length} servidores
         </span>
-        <button
-          id="btn-exportar-relatorio-equipe-lista"
-          type="button"
-          onClick={() => {
-            const mesAlvo = filtroPeriodo.tipo === "mes" ? filtroPeriodo.valor : "2026-09";
-            setMesModalRelatorio(mesAlvo);
-            setShowModalRelatorio(true);
-          }}
-          className="py-1.5 px-3 min-h-[36px] rounded-xl text-xs font-bold bg-[#165131] hover:bg-[#103e25] text-white shadow-2xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
-          title="Exportar relatório em formato de lista simples com faltas, atrasos e banco de horas de todos os servidores"
-        >
-          <FileText className="w-3.5 h-3.5" />
-          <span>Exportar Relatório em Lista Simples (Mês)</span>
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {onNavegarParaRelatorios && (
+            <button
+              id="btn-abrir-aba-relatorios"
+              type="button"
+              onClick={() => onNavegarParaRelatorios()}
+              className="py-1.5 px-3 min-h-[36px] rounded-xl text-xs font-bold bg-[#3d5028] hover:bg-[#2f3e1f] text-white shadow-2xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+              title="Abre a nova aba de Geração de Relatórios com espelhos individuais (mensal e anual) e consolidados coletivos (mensal e anual)"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Gerador de Relatórios (Individual & Coletivo)</span>
+            </button>
+          )}
+
+          <button
+            id="btn-exportar-relatorio-equipe-lista"
+            type="button"
+            onClick={() => {
+              const mesAlvo = filtroPeriodo.tipo === "mes" ? filtroPeriodo.valor : "2026-09";
+              setMesModalRelatorio(mesAlvo);
+              setShowModalRelatorio(true);
+            }}
+            className="py-1.5 px-3 min-h-[36px] rounded-xl text-xs font-bold bg-[#f1f3ed] dark:bg-[#272d25] hover:bg-[#e2e6dd] dark:hover:bg-[#333a2d] text-[#242921] dark:text-[#eaece8] border border-[#ccd8bf] dark:border-[#3b4437] shadow-2xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+            title="Exportar relatório em formato de lista simples com faltas, atrasos e banco de horas de todos os servidores"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>Lista Rápida (Mês)</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Dica de Lançamento Rápido ao Clicar no Nome */}
+      <div className="bg-[#f0f5eb] dark:bg-[#20271b] border border-[#c9dac0] dark:border-[#38482f] p-2.5 sm:p-3 rounded-2xl flex items-center justify-between gap-2 text-xs text-[#2c401c] dark:text-[#a1cb87] shadow-2xs">
+        <div className="flex items-center gap-2">
+          <CalendarPlus className="w-4 h-4 shrink-0 text-[#3d5028] dark:text-[#88b056]" />
+          <span>
+            <strong>Lançamento Direto:</strong> Clique sobre o <strong>nome</strong> do servidor ou no botão <strong>+ Falta / Atraso</strong> para registrar ocorrências imediatamente.
+          </span>
+        </div>
       </div>
 
       {/* Lista de Cards de Funcionários */}
@@ -434,9 +557,40 @@ export const TabEquipe: React.FC<TabEquipeProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 pr-2">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-bold text-sm text-[#242921] dark:text-[#eaece8] leading-tight">
-                          {f.nome}
-                        </h3>
+                        {/* Nome do Servidor com clique para abrir modal de lançamento */}
+                        <button
+                          type="button"
+                          id={`btn-nome-funcionario-${f.id}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setFuncionarioParaLancamento(f);
+                          }}
+                          className="group/btn text-left inline-flex items-center gap-1.5 cursor-pointer font-bold text-sm text-[#242921] dark:text-[#eaece8] hover:text-[#3d5028] dark:hover:text-[#88b056] transition-colors"
+                          title="Clique no nome para lançar faltas, atestados ou atrasos para este servidor"
+                        >
+                          <span className="underline decoration-dotted decoration-neutral-400 group-hover/btn:decoration-[#3d5028] dark:group-hover/btn:decoration-[#88b056] underline-offset-2">
+                            {f.nome}
+                          </span>
+                          <span className="text-[10px] py-0.5 px-1.5 rounded-md bg-[#3d5028]/10 dark:bg-[#88b056]/20 text-[#3d5028] dark:text-[#88b056] font-semibold opacity-90 group-hover/btn:opacity-100 flex items-center gap-0.5 transition-opacity">
+                            <CalendarPlus className="w-3 h-3" />
+                            <span>Lançar</span>
+                          </span>
+                        </button>
+
+                        {/* Botão rápido visível de atalho */}
+                        <button
+                          type="button"
+                          id={`btn-lancar-rapido-${f.id}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setFuncionarioParaLancamento(f);
+                          }}
+                          className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 flex items-center gap-1 transition-all cursor-pointer shadow-2xs"
+                          title="Lançar falta, atestado ou atraso para este servidor"
+                        >
+                          <Plus className="w-3 h-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                          <span>+ Falta / Atraso</span>
+                        </button>
                         {f.bm && (
                           <span className="text-[10px] px-1.5 py-0.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 rounded font-mono font-medium">
                             BM: {f.bm}
@@ -852,7 +1006,7 @@ export const TabEquipe: React.FC<TabEquipeProps> = ({
                                   </p>
                                 </div>
 
-                                <div className="flex items-center gap-2 shrink-0">
+                                <div className="flex items-center gap-1.5 shrink-0">
                                   <span
                                     className={`font-mono font-bold text-xs ${
                                       efeito > 0
@@ -865,11 +1019,23 @@ export const TabEquipe: React.FC<TabEquipeProps> = ({
                                     {formatMinutes(efeito)}
                                   </span>
 
+                                  {/* Botão de Editar Registro Individual */}
+                                  <button
+                                    id={`btn-editar-reg-${reg.id}`}
+                                    type="button"
+                                    onClick={() => setRegistroParaEdicao(reg)}
+                                    className="p-1.5 text-neutral-400 hover:text-[#165131] dark:hover:text-[#7ad48f] hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-md transition-colors cursor-pointer"
+                                    title="Editar este registro"
+                                    aria-label="Editar registro"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+
                                   {/* Botão de Excluir Registro Individual (Soft Delete) */}
                                   <button
                                     id={`btn-excluir-reg-${reg.id}`}
-                                    onClick={() => onExcluirRegistro(reg.id)}
-                                    className="p-1.5 text-neutral-400 hover:text-red-600 rounded-md transition-colors"
+                                    onClick={() => handleAbrirExclusaoRegistro(reg, f.nome)}
+                                    className="p-1.5 text-neutral-400 hover:text-red-600 rounded-md transition-colors cursor-pointer"
                                     title="Remover este registro"
                                     aria-label="Excluir registro"
                                   >
@@ -880,6 +1046,31 @@ export const TabEquipe: React.FC<TabEquipeProps> = ({
                             );
                           })}
                         </div>
+                      )}
+                    </div>
+
+                    {/* Ações do Servidor: Lançar Falta/Atraso e Gerar Relatório / Espelho Oficial */}
+                    <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        id={`btn-lancar-ocorrencia-expandido-${f.id}`}
+                        onClick={() => setFuncionarioParaLancamento(f)}
+                        className="w-full py-2.5 px-3 min-h-[38px] text-xs font-bold text-white bg-[#3d5028] hover:bg-[#2d3c1d] dark:bg-[#88b056] dark:text-[#181a15] dark:hover:bg-[#779c4a] rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                        title="Lançar falta ou atraso para este servidor"
+                      >
+                        <CalendarPlus className="w-4 h-4 shrink-0" />
+                        <span>Lançar Falta ou Atraso</span>
+                      </button>
+
+                      {onNavegarParaRelatorios && (
+                        <button
+                          type="button"
+                          onClick={() => onNavegarParaRelatorios(f.id)}
+                          className="w-full py-2 px-3 min-h-[38px] text-xs font-bold text-[#3d5028] dark:text-[#88b056] bg-[#edf3e4] dark:bg-[#29341e] hover:bg-[#ccd8bf] dark:hover:bg-[#425232] rounded-xl border border-[#ccd8bf] dark:border-[#425232] flex items-center justify-center gap-2 transition-all cursor-pointer"
+                        >
+                          <FileText className="w-4 h-4 shrink-0" />
+                          <span>Gerar Espelho / Relatório</span>
+                        </button>
                       )}
                     </div>
 
@@ -921,6 +1112,127 @@ export const TabEquipe: React.FC<TabEquipeProps> = ({
         onClose={() => setShowModalRelatorio(false)}
         onShowToast={onShowToast}
       />
+
+      {/* Modal de Edição de Registro do Histórico */}
+      <ModalEditarRegistro
+        isOpen={registroParaEdicao !== null}
+        onClose={() => setRegistroParaEdicao(null)}
+        registro={registroParaEdicao}
+        funcionarios={state.funcionarios}
+        jornadaPadraoMin={state.meta?.jornadaPadraoMin || 240}
+        onSalvar={async (regAtualizado) => {
+          if (onEditarRegistro) {
+            return await onEditarRegistro(regAtualizado);
+          }
+          return false;
+        }}
+      />
+
+      {/* Modal de Confirmação para Apagar Falta / Atestado do Histórico */}
+      {registroParaExcluir && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white dark:bg-[#1e221b] text-neutral-800 dark:text-neutral-100 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-neutral-200 dark:border-neutral-700 relative animate-in zoom-in-95 space-y-4">
+            <button
+              onClick={() => setRegistroParaExcluir(null)}
+              className="absolute top-3 right-3 sm:top-4 sm:right-4 p-2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 rounded-xl cursor-pointer"
+              aria-label="Fechar modal"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 shrink-0">
+                <Trash2 className="w-5 h-5 sm:w-6 sm:h-6" />
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-bold font-serif leading-snug">
+                  Apagar {registroParaExcluir.tipoDescricao}
+                </h3>
+                <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300 mt-0.5">
+                  Deseja realmente cancelar este lançamento de <strong>{registroParaExcluir.funcionarioNome}</strong>?
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3 bg-neutral-50 dark:bg-[#252b21] rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs space-y-1.5">
+              <p>
+                <strong>Data de Referência:</strong> {registroParaExcluir.dataBR}
+              </p>
+              <p>
+                <strong>Motivo / Observação:</strong> {registroParaExcluir.motivo || "Sem observação"}
+              </p>
+              <p className="text-[11px] text-neutral-500">
+                💡 O banco de horas e o registro de frequência do servidor serão recalculados imediatamente.
+              </p>
+            </div>
+
+            {registroParaExcluir.ehMultiDias && (
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-xl border border-amber-200 dark:border-amber-800 text-xs space-y-2">
+                <span className="font-bold text-amber-900 dark:text-amber-200 block">
+                  Atestado com múltiplos dias detectado:
+                </span>
+                <p className="text-amber-800 dark:text-amber-300">
+                  Este lançamento faz parte de um período com {registroParaExcluir.registrosRelacionadosIds.length} dias cadastrados.
+                </p>
+                <div className="space-y-1 pt-1">
+                  <label className="flex items-center gap-2 cursor-pointer font-medium">
+                    <input
+                      type="radio"
+                      name="escopoExclusaoEquipe"
+                      checked={apagarTodosDiasAtestado}
+                      onChange={() => setApagarTodosDiasAtestado(true)}
+                      className="text-rose-600 focus:ring-rose-500"
+                    />
+                    <span>Apagar todo o período deste atestado ({registroParaExcluir.registrosRelacionadosIds.length} dias)</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer font-medium">
+                    <input
+                      type="radio"
+                      name="escopoExclusaoEquipe"
+                      checked={!apagarTodosDiasAtestado}
+                      onChange={() => setApagarTodosDiasAtestado(false)}
+                      className="text-rose-600 focus:ring-rose-500"
+                    />
+                    <span>Apagar apenas o registro deste dia ({registroParaExcluir.dataBR})</span>
+                  </label>
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-800">
+              <button
+                type="button"
+                onClick={() => setRegistroParaExcluir(null)}
+                className="px-4 py-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmarExclusao}
+                className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isDeleting ? "Apagando..." : "Sim, Apagar Lançamento"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Lançamento Rápido de Falta, Atestado ou Atraso */}
+      {funcionarioParaLancamento && (
+        <ModalLancarFaltaAtraso
+          isOpen={!!funcionarioParaLancamento}
+          onClose={() => setFuncionarioParaLancamento(null)}
+          funcionario={funcionarioParaLancamento}
+          todosFuncionarios={state.funcionarios}
+          jornadaPadraoMin={state.meta.jornadaPadraoMin}
+          onSalvarRegistros={onSalvarRegistros || (async () => false)}
+          onShowToast={onShowToast}
+        />
+      )}
     </div>
   );
 };

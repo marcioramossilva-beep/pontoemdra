@@ -273,59 +273,131 @@ export const TabelaHistoricoAtrasos: React.FC<TabelaHistoricoAtrasosProps> = ({
         </div>
       </div>
 
-      {/* Cartões com Indicadores Executivos (KPIs) */}
+      {/* Cartões com Indicadores Executivos Interativos (KPIs com clique para filtrar/ordenar) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         {/* Card 1: Total de Ocorrências */}
-        <div className="p-3 rounded-xl bg-neutral-50 dark:bg-[#252b21] border border-neutral-200 dark:border-neutral-800">
+        <button
+          id="btn-kpi-total-atrasos"
+          type="button"
+          onClick={() => {
+            setModoVisualizacao("ocorrencias");
+            setOrdenacao("data_desc");
+          }}
+          className={`p-3 rounded-xl border text-left cursor-pointer transition-all group focus:outline-none focus:ring-2 focus:ring-[#b84a28]/40 ${
+            modoVisualizacao === "ocorrencias" && ordenacao === "data_desc"
+              ? "bg-neutral-100 dark:bg-[#2c3327] border-[#b84a28] dark:border-[#f0896e] shadow-xs"
+              : "bg-neutral-50 dark:bg-[#252b21] border-neutral-200 dark:border-neutral-800 hover:border-[#b84a28]/60 hover:shadow-xs"
+          }`}
+          title="Clique para ver todas as ocorrências de atrasos em ordem cronológica"
+        >
           <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 block mb-1">
             Total de Atrasos
           </span>
           <p className="text-xl font-bold font-mono text-[#b84a28] dark:text-[#f0896e]">
             {dadosBase.estatisticas.totalOcorrencias}
           </p>
-          <span className="text-[10px] text-neutral-400 block mt-0.5">
-            ocorrências no período
-          </span>
-        </div>
+          <div className="flex items-center justify-between mt-0.5">
+            <span className="text-[10px] text-neutral-400">
+              ocorrências no período
+            </span>
+            <span className="text-[10px] font-bold text-[#b84a28] dark:text-[#f0896e] group-hover:underline">
+              Cronológico →
+            </span>
+          </div>
+        </button>
 
         {/* Card 2: Tempo Total Acumulado */}
-        <div className="p-3 rounded-xl bg-[#fdf2ef] dark:bg-[#341d18] border border-[#ecc5b6] dark:border-[#5a2e21]">
+        <button
+          id="btn-kpi-tempo-total-acumulado"
+          type="button"
+          onClick={() => {
+            setModoVisualizacao("por_servidor");
+            setOrdenacao("tempo_desc");
+          }}
+          className={`p-3 rounded-xl border text-left cursor-pointer transition-all group focus:outline-none focus:ring-2 focus:ring-[#b84a28]/40 ${
+            modoVisualizacao === "por_servidor" && ordenacao === "tempo_desc"
+              ? "bg-[#fbe9e3] dark:bg-[#43231c] border-[#b84a28] dark:border-[#f0896e] shadow-xs"
+              : "bg-[#fdf2ef] dark:bg-[#341d18] border-[#ecc5b6] dark:border-[#5a2e21] hover:border-[#b84a28] hover:shadow-xs"
+          }`}
+          title="Clique para ver o ranking dos servidores com maior tempo acumulado de atraso"
+        >
           <span className="text-[10px] font-bold uppercase tracking-wider text-[#b84a28] dark:text-[#f0896e] block mb-1">
             Tempo Total Acumulado
           </span>
           <p className="text-xl font-bold font-mono text-[#b84a28] dark:text-[#f0896e]">
             {formatarTempoAtrasoExtenso(dadosBase.estatisticas.totalMinutos)}
           </p>
-          <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block mt-0.5">
-            {dadosBase.estatisticas.totalMinutos} minutos a compensar
-          </span>
-        </div>
+          <div className="flex items-center justify-between mt-0.5">
+            <span className="text-[10px] text-neutral-500 dark:text-neutral-400">
+              {dadosBase.estatisticas.totalMinutos}m a compensar
+            </span>
+            <span className="text-[10px] font-bold text-[#b84a28] dark:text-[#f0896e] group-hover:underline">
+              Ranking →
+            </span>
+          </div>
+        </button>
 
         {/* Card 3: Servidores com Atraso */}
-        <div className="p-3 rounded-xl bg-neutral-50 dark:bg-[#252b21] border border-neutral-200 dark:border-neutral-800">
+        <button
+          id="btn-kpi-servidores-notificados"
+          type="button"
+          onClick={() => {
+            setModoVisualizacao("por_servidor");
+            setOrdenacao("nome_asc");
+          }}
+          className={`p-3 rounded-xl border text-left cursor-pointer transition-all group focus:outline-none focus:ring-2 focus:ring-[#165131]/40 ${
+            modoVisualizacao === "por_servidor" && ordenacao === "nome_asc"
+              ? "bg-neutral-100 dark:bg-[#2c3327] border-[#165131] dark:border-[#7ad48f] shadow-xs"
+              : "bg-neutral-50 dark:bg-[#252b21] border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 hover:shadow-xs"
+          }`}
+          title="Clique para ver a relação alfabética de todos os servidores com atraso"
+        >
           <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 block mb-1">
             Servidores Notificados
           </span>
           <p className="text-xl font-bold font-mono text-neutral-800 dark:text-neutral-200">
             {dadosBase.estatisticas.totalServidoresAfetados}
           </p>
-          <span className="text-[10px] text-neutral-400 block mt-0.5">
-            com atrasos no período
-          </span>
-        </div>
+          <div className="flex items-center justify-between mt-0.5">
+            <span className="text-[10px] text-neutral-400">
+              com atrasos no período
+            </span>
+            <span className="text-[10px] font-bold text-[#165131] dark:text-[#7ad48f] group-hover:underline">
+              Por Servidor →
+            </span>
+          </div>
+        </button>
 
         {/* Card 4: Média por Ocorrência */}
-        <div className="p-3 rounded-xl bg-neutral-50 dark:bg-[#252b21] border border-neutral-200 dark:border-neutral-800">
+        <button
+          id="btn-kpi-media-por-atraso"
+          type="button"
+          onClick={() => {
+            setModoVisualizacao("ocorrencias");
+            setOrdenacao("tempo_desc");
+          }}
+          className={`p-3 rounded-xl border text-left cursor-pointer transition-all group focus:outline-none focus:ring-2 focus:ring-[#b84a28]/40 ${
+            modoVisualizacao === "ocorrencias" && ordenacao === "tempo_desc"
+              ? "bg-neutral-100 dark:bg-[#2c3327] border-[#b84a28] dark:border-[#f0896e] shadow-xs"
+              : "bg-neutral-50 dark:bg-[#252b21] border-neutral-200 dark:border-neutral-800 hover:border-[#b84a28]/60 hover:shadow-xs"
+          }`}
+          title="Clique para ordenar as ocorrências pelos maiores atrasos individuais"
+        >
           <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 block mb-1">
             Média por Atraso
           </span>
           <p className="text-xl font-bold font-mono text-neutral-800 dark:text-neutral-200">
             {formatarTempoAtrasoExtenso(dadosBase.estatisticas.mediaMinutosPorOcorrencia)}
           </p>
-          <span className="text-[10px] text-neutral-400 block mt-0.5">
-            maior: {formatarTempoAtrasoExtenso(dadosBase.estatisticas.maiorAtrasoMinutos)}
-          </span>
-        </div>
+          <div className="flex items-center justify-between mt-0.5">
+            <span className="text-[10px] text-neutral-400 truncate">
+              maior: {formatarTempoAtrasoExtenso(dadosBase.estatisticas.maiorAtrasoMinutos)}
+            </span>
+            <span className="text-[10px] font-bold text-[#b84a28] dark:text-[#f0896e] group-hover:underline shrink-0">
+              Maiores →
+            </span>
+          </div>
+        </button>
       </div>
 
       {/* Barra de Filtros, Pesquisa e Modos */}

@@ -84,11 +84,6 @@ export const TabConfig: React.FC<TabConfigProps> = ({
   onTriggerTestUpdate,
 }) => {
   const [isManualSyncing, setIsManualSyncing] = useState<boolean>(false);
-  // Senha Master
-  const [novaSenha, setNovaSenha] = useState<string>("");
-  const [confirmarNovaSenha, setConfirmarNovaSenha] = useState<string>("");
-  const [mostrarNovaSenha, setMostrarNovaSenha] = useState<boolean>(false);
-  const [salvandoSenha, setSalvandoSenha] = useState<boolean>(false);
   // Jornada padrão
   const [jornadaPadraoInput, setJornadaPadraoInput] = useState<number>(
     state.meta.jornadaPadraoMin || 240
@@ -369,7 +364,7 @@ export const TabConfig: React.FC<TabConfigProps> = ({
           </div>
           <ul className="list-disc list-inside space-y-0.5 pl-1 text-[10.5px]">
             <li>Alerta automático e gerenciador inteligente de novas atualizações.</li>
-            <li>Controle de Acesso Exclusivo da Direção com Google e Senha Master.</li>
+            <li>Controle de Acesso Seguro Exclusivo via Gmail (@gmail.com).</li>
             <li>Sigilo absoluto de credenciais e proteção contra acessos indevidos.</li>
             <li>Sincronização em tempo real na nuvem Firestore e funcionamento PWA offline.</li>
           </ul>
@@ -777,7 +772,7 @@ export const TabConfig: React.FC<TabConfigProps> = ({
         )}
       </div>
 
-      {/* 4. Controle de Acesso e Segurança (Restrito ao Gestor Márcio) */}
+      {/* 4. Controle de Acesso e Segurança (Exclusivo via Gmail) */}
       <div className="bg-white dark:bg-[#1e221b] p-4 rounded-2xl border border-[#e2e6dd] dark:border-[#333a2d] shadow-2xs space-y-4">
         <div className="flex items-center justify-between pb-2 border-b border-neutral-100 dark:border-neutral-800">
           <div className="flex items-center gap-2">
@@ -787,130 +782,69 @@ export const TabConfig: React.FC<TabConfigProps> = ({
             </h2>
           </div>
           <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
-            <ShieldCheck className="w-3 h-3" /> Acesso Restrito
+            <ShieldCheck className="w-3 h-3" /> Exclusivo via Gmail
           </span>
         </div>
 
         <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
-          O Ponto da EMDRA está configurado para acesso exclusivo do gestor institucional. Qualquer tentativa de login por outra conta Google ou sem a credencial autorizada é bloqueada imediatamente.
+          O Ponto da EMDRA está configurado com autenticação restrita exclusivamente via <strong>Gmail (@gmail.com)</strong>. O acesso por senhas convencionais foi desativado em conformidade com as diretrizes de integridade e segurança dos dados escolares.
         </p>
 
-        {/* Informações do Administrador */}
-        <div className="p-3 bg-neutral-50 dark:bg-[#161814] rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-2 text-xs">
+        {/* Informações da Sessão e Administrador */}
+        <div className="p-3.5 bg-neutral-50 dark:bg-[#161814] rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-2.5 text-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] text-neutral-500 font-medium">Gestor Autorizado:</span>
+            <span className="text-[11px] text-neutral-500 font-medium">Gestor Principal da Escola:</span>
             <span className="font-semibold text-neutral-800 dark:text-neutral-200">{ADMIN_NAME}</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-[11px] text-neutral-500 font-medium">E-mail Google Oficial:</span>
+            <span className="text-[11px] text-neutral-500 font-medium">E-mail Gmail Institucional:</span>
             <span className="font-mono text-neutral-800 dark:text-neutral-200">{ADMIN_EMAIL}</span>
           </div>
           {authSession && (
-            <div className="flex items-center justify-between pt-1 border-t border-neutral-200 dark:border-neutral-800 text-[11px]">
-              <span className="text-neutral-500">Conectado via:</span>
-              <span className="font-medium text-emerald-700 dark:text-emerald-300">
-                {authSession.tipo === "google" ? "Conta Google Oficial" : "Senha Master da Direção"}
-              </span>
+            <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-neutral-500">Usuário Conectado:</span>
+                <span className="font-semibold text-neutral-800 dark:text-neutral-100">
+                  {authSession.nome}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-neutral-500">Conta Gmail:</span>
+                <span className="font-mono font-medium text-emerald-700 dark:text-emerald-300">
+                  {authSession.email}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-neutral-500">Método de Validação:</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Google OAuth 2.0 (Gmail Oficial)
+                </span>
+              </div>
             </div>
           )}
         </div>
 
-        {/* Alteração da Senha Master */}
-        {onUpdateMasterPassword && (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!novaSenha.trim()) {
-                onShowToast("alerta", "Por favor, digite a nova Senha Master.");
-                return;
-              }
-              if (novaSenha.trim().length < 6) {
-                onShowToast("alerta", "A nova senha deve possuir pelo menos 6 caracteres.");
-                return;
-              }
-              if (novaSenha.trim() !== confirmarNovaSenha.trim()) {
-                onShowToast("erro", "A confirmação da senha não confere com a nova senha.");
-                return;
-              }
-
-              setSalvandoSenha(true);
-              try {
-                const ok = await onUpdateMasterPassword(novaSenha.trim());
-                if (ok) {
-                  onShowToast("sucesso", "Senha Master da Direção atualizada com sucesso!");
-                  setNovaSenha("");
-                  setConfirmarNovaSenha("");
-                }
-              } catch (err: any) {
-                onShowToast("erro", "Erro ao salvar nova senha: " + err.message);
-              } finally {
-                setSalvandoSenha(false);
-              }
-            }}
-            className="p-3 bg-neutral-50/70 dark:bg-[#161814]/70 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3 text-xs"
-          >
-            <div className="flex items-center gap-1.5 font-semibold text-neutral-800 dark:text-neutral-200">
-              <KeyRound className="w-3.5 h-3.5 text-[#165131] dark:text-[#7ad48f]" />
-              <span>Alterar Senha Master da Direção</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div>
-                <label className="text-[10px] text-neutral-500 block mb-1 font-medium">
-                  Nova Senha Master
-                </label>
-                <div className="relative">
-                  <input
-                    type={mostrarNovaSenha ? "text" : "password"}
-                    value={novaSenha}
-                    onChange={(e) => setNovaSenha(e.target.value)}
-                    placeholder="Mínimo 6 caracteres..."
-                    className="w-full pl-2.5 pr-8 py-2 bg-white dark:bg-[#232720] border border-neutral-300 dark:border-neutral-700 rounded-lg text-xs text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#165131] font-mono"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setMostrarNovaSenha((prev) => !prev)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 cursor-pointer"
-                  >
-                    {mostrarNovaSenha ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="text-[10px] text-neutral-500 block mb-1 font-medium">
-                  Confirmar Nova Senha
-                </label>
-                <input
-                  type={mostrarNovaSenha ? "text" : "password"}
-                  value={confirmarNovaSenha}
-                  onChange={(e) => setConfirmarNovaSenha(e.target.value)}
-                  placeholder="Repita a nova senha..."
-                  className="w-full px-2.5 py-2 bg-white dark:bg-[#232720] border border-neutral-300 dark:border-neutral-700 rounded-lg text-xs text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#165131] font-mono"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={salvandoSenha || !novaSenha}
-              className="py-2 px-3 bg-[#165131] hover:bg-[#124228] text-white rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40"
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              <span>{salvandoSenha ? "Gravando Senha..." : "Atualizar Senha Master"}</span>
-            </button>
-          </form>
-        )}
+        {/* Diretriz Institucional */}
+        <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/40 rounded-xl text-xs space-y-1 text-emerald-900 dark:text-emerald-200">
+          <div className="flex items-center gap-1.5 font-bold text-xs">
+            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>Política de Acesso Restrito ao Domínio Gmail</span>
+          </div>
+          <p className="text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-300">
+            Apenas e-mails do Gmail possuem permissão de entrada no sistema. Tentativas de acesso com contas de outros domínios ou métodos não autenticados pelo Google são rejeitadas imediatamente.
+          </p>
+        </div>
 
         {/* Botão de Bloqueio Imediato */}
         {onLogout && (
           <button
             type="button"
             onClick={onLogout}
-            className="w-full py-2 px-3 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            className="w-full py-2.5 px-4 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-2xs"
           >
             <LogOut className="w-4 h-4" />
-            <span>Bloquear Sistema e Encerrar Sessão Agora</span>
+            <span>Bloquear Sistema e Desconectar do Gmail</span>
           </button>
         )}
       </div>

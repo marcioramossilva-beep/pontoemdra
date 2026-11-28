@@ -1,7 +1,7 @@
 import React from "react";
-import { PlusCircle, Users, LayoutDashboard, Sparkles, Settings } from "lucide-react";
+import { PlusCircle, Users, LayoutDashboard, Sparkles, Settings, Clock, FileText } from "lucide-react";
 
-export type TabType = "registrar" | "equipe" | "painel" | "perguntar" | "config";
+export type TabType = "registrar" | "equipe" | "turnos" | "painel" | "relatorios" | "perguntar" | "config";
 
 interface TabsNavProps {
   activeTab: TabType;
@@ -22,10 +22,20 @@ export const TabsNav: React.FC<TabsNavProps> = ({ activeTab, onChangeTab, alerta
       icon: Users,
     },
     {
+      id: "turnos" as TabType,
+      label: "Turnos",
+      icon: Clock,
+    },
+    {
       id: "painel" as TabType,
       label: "Painel",
       icon: LayoutDashboard,
       badge: alertaCount > 0 ? alertaCount : null,
+    },
+    {
+      id: "relatorios" as TabType,
+      label: "Relatórios",
+      icon: FileText,
     },
     {
       id: "perguntar" as TabType,

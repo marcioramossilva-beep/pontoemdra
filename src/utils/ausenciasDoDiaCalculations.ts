@@ -95,11 +95,21 @@ function classificarAusencia(reg: Registro): {
     };
   }
 
-  // Folga Eleitoral / TRE
-  if (obs.includes("tre") || obs.includes("eleitoral") || obs.includes("0520")) {
+  // Folga Eleitoral / TRE - Ausência Justificada
+  if (
+    obs.includes("tre") ||
+    obs.includes("eleitoral") ||
+    obs.includes("0520") ||
+    obs.includes("eleicao") ||
+    obs.includes("eleição") ||
+    obs.includes("mesario") ||
+    obs.includes("mesário") ||
+    obs.includes("justiça eleitoral") ||
+    obs.includes("justica eleitoral")
+  ) {
     return {
       tipo: "folga_eleitoral",
-      descricao: "Folga Eleitoral / TRE (Abonada)",
+      descricao: "TRE - Ausência Justificada (Folga Eleitoral)",
       impactoBanco: false,
     };
   }
@@ -196,7 +206,7 @@ export function calcularAusentesDoDia(state: AppState, dataAlvo?: string): Resum
         tipoAusencia: classif.tipo,
         tipoDescricao: classif.descricao,
         motivo: reg.observacao || "Ausência registrada no sistema",
-        abonada: reg.abonada === true,
+        abonada: reg.abonada === true || classif.tipo === "folga_eleitoral",
         impactoBanco: classif.impactoBanco,
         minutosDebito: classif.impactoBanco ? jornadaMin : 0,
         origemRegistro: reg.origem,

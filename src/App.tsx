@@ -8,7 +8,9 @@ import { Header, CloudSyncStatus } from "./components/Header";
 import { TabsNav, TabType } from "./components/TabsNav";
 import { TabRegistrar } from "./components/TabRegistrar";
 import { TabEquipe } from "./components/TabEquipe";
+import { TabTurnos } from "./components/TabTurnos";
 import { TabPainel } from "./components/TabPainel";
+import { TabRelatorios } from "./components/TabRelatorios";
 import { TabPerguntar } from "./components/TabPerguntar";
 import { TabConfig } from "./components/TabConfig";
 import { LoginScreen } from "./components/LoginScreen";
@@ -21,6 +23,7 @@ import {
   logoutAdmin, 
   computeSha256, 
   onAuthStateListener, 
+  isGmailAddress,
   ADMIN_EMAIL,
   ADMIN_NAME 
 } from "./lib/auth";
@@ -31,6 +34,7 @@ export default function App() {
   const [isCloudLoading, setIsCloudLoading] = useState<boolean>(true);
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>("syncing");
   const [activeTab, setActiveTab] = useState<TabType>("registrar");
+  const [servidorSelecionadoRelatorioId, setServidorSelecionadoRelatorioId] = useState<string | undefined>(undefined);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   // Sistema de Detecção e Alerta de Novas Atualizações
@@ -122,25 +126,26 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Sincronizar estado de autenticação com o Firebase Auth
+  // Sincronizar estado de autenticação com o Firebase Auth (somente contas @gmail.com)
   useEffect(() => {
     const unsubscribe = onAuthStateListener((user) => {
       if (user) {
         const email = (user.email || "").trim().toLowerCase();
-        if (email === ADMIN_EMAIL.toLowerCase()) {
+        if (isGmailAddress(email)) {
+          const isMarcioAdmin = email === ADMIN_EMAIL.toLowerCase();
           setAuthSession((prev) => {
-            if (prev?.tipo === "google" && prev.autenticado) return prev;
+            if (prev?.tipo === "google" && prev.autenticado && prev.email.toLowerCase() === email) return prev;
             return {
               autenticado: true,
               tipo: "google",
-              email: user.email || ADMIN_EMAIL,
-              nome: user.displayName || ADMIN_NAME,
+              email: user.email || email,
+              nome: user.displayName || (isMarcioAdmin ? ADMIN_NAME : email.split("@")[0]),
               fotoUrl: user.photoURL || null,
               autenticadoEm: new Date().toISOString(),
             };
           });
         } else {
-          // Desconecta se não for a conta autorizada
+          // Desconecta se não pertencer ao domínio Gmail
           logoutAdmin().then(() => setAuthSession(null));
         }
       }
@@ -155,7 +160,7 @@ export default function App() {
   // Autenticação Handlers
   const handleLoginSuccess = useCallback((session: AuthSession) => {
     setAuthSession(session);
-    showToast("sucesso", `Bem-vindo, ${session.nome || "Márcio"}! Acesso autorizado.`);
+    showToast("sucesso", `Bem-vindo, ${session.nome || "Gestor"}! Acesso autorizado via Gmail.`);
   }, []);
 
   const handleLogout = useCallback(async () => {
@@ -283,6 +288,81 @@ export default function App() {
     }
   };
 
+  // 2.0.1. Exclusão em lote de registros (ex.: período completo de atestado ou múltiplos dias)
+  const handleExcluirRegistrosEmLote = async (registroIds: string[]): Promise<boolean> => {
+    try {
+      const now = new Date().toISOString();
+      const idsSet = new Set(registroIds);
+      const updatedRegistros = state.registros.map((r) =>
+        idsSet.has(r.id) ? { ...r, excluidoEm: now } : r
+      );
+
+      const newState: AppState = {
+        ...state,
+        registros: updatedRegistros,
+      };
+
+      return await persistAndSyncState(newState, {
+        type: "sucesso",
+        text: `${registroIds.length} lançamento(s) cancelado(s) e removido(s) do banco de horas com sucesso!`,
+      });
+    } catch (err: any) {
+      console.error("Erro ao excluir registros em lote:", err);
+      showToast("erro", "Não foi possível remover os registros.");
+      return false;
+    }
+  };
+
+  // 2.0. Editar registro existente (atualização e recálculo em tempo real)
+  const handleEditarRegistro = async (registroAtualizado: Registro): Promise<boolean> => {
+    try {
+      const updatedRegistros = state.registros.map((r) =>
+        r.id === registroAtualizado.id ? registroAtualizado : r
+      );
+
+      const newState: AppState = {
+        ...state,
+        registros: updatedRegistros,
+      };
+
+      return await persistAndSyncState(newState, {
+        type: "sucesso",
+        text: "Registro atualizado com sucesso e cálculos recalculados!",
+      });
+    } catch (err: any) {
+      console.error("Erro ao editar registro:", err);
+      showToast("erro", "Não foi possível salvar a alteração do registro.");
+      return false;
+    }
+  };
+
+  // 2.1. Atualizar Substituto em um ou vários registros
+  const handleAtualizarSubstitutoEmLote = async (
+    registroIds: string[],
+    substituto: string
+  ): Promise<boolean> => {
+    try {
+      const idsSet = new Set(registroIds);
+      const updatedRegistros = state.registros.map((r) =>
+        idsSet.has(r.id) ? { ...r, substituto: substituto.trim() || null } : r
+      );
+      const newState: AppState = {
+        ...state,
+        registros: updatedRegistros,
+      };
+      return await persistAndSyncState(newState, {
+        type: "sucesso",
+        text: substituto.trim()
+          ? `Substituto "${substituto}" atribuído com sucesso!`
+          : "Substituto removido com sucesso.",
+      });
+    } catch (err: any) {
+      console.error("Erro ao atualizar substituto em lote:", err);
+      showToast("erro", "Não foi possível salvar o substituto.");
+      return false;
+    }
+  };
+
   // 3. Solicitação de Exclusão Forte (destrutiva com confirmação)
   const handleRequestExclusaoForte = (funcionario: Funcionario, totalRegistros: number) => {
     setFuncParaExclusaoForte(funcionario);
@@ -355,7 +435,37 @@ export default function App() {
     }
   };
 
-  // 5. Exclusão Leve (permitida APENAS se NÃO houver registros)
+  // 5. Exclusão de Funcionário (apagar da escola permanentemente ou remover histórico)
+  const handleExcluirFuncionario = async (
+    id: string,
+    apagarHistorico: boolean = true
+  ): Promise<boolean> => {
+    try {
+      const target = state.funcionarios.find((f) => f.id === id);
+      const nome = target?.nome || "Servidor";
+      const updatedFuncionarios = state.funcionarios.filter((f) => f.id !== id);
+      const updatedRegistros = apagarHistorico
+        ? state.registros.filter((r) => r.funcionarioId !== id)
+        : state.registros;
+
+      const newState: AppState = {
+        ...state,
+        funcionarios: updatedFuncionarios,
+        registros: updatedRegistros,
+      };
+
+      return await persistAndSyncState(newState, {
+        type: "sucesso",
+        text: `Professor(a) ${nome} removido(a) com sucesso da escola!`,
+      });
+    } catch (err) {
+      console.error("Erro ao excluir funcionário:", err);
+      showToast("erro", "Erro ao excluir servidor da escola.");
+      return false;
+    }
+  };
+
+  // 5b. Exclusão Leve (permitida APENAS se NÃO houver registros)
   const handleExclusaoLeve = async (id: string): Promise<boolean> => {
     const hasRegistros = state.registros.some((r) => r.funcionarioId === id);
     if (hasRegistros) {
@@ -573,12 +683,11 @@ export default function App() {
   const statsGerais = calcularEstatisticasGerais(state);
   const ausenciasHoje = calcularAusentesDoDia(state);
 
-  // Bloqueio de Acesso Estrito: Se não estiver autenticado como Márcio, exibe a tela de login exclusiva
+  // Bloqueio de Acesso: Se não estiver autenticado via Gmail (@gmail.com), exibe a tela de login exclusiva
   if (!authSession || !authSession.autenticado) {
     return (
       <div id="app-auth-gate" className="min-h-screen bg-[#f8f9f6] dark:bg-[#121411]">
         <LoginScreen
-          configuredPasswordHash={state.meta?.masterPasswordHash}
           onLoginSuccess={handleLoginSuccess}
           isDarkMode={isDarkMode}
         />
@@ -625,6 +734,8 @@ export default function App() {
           <TabRegistrar
             state={state}
             onSalvarRegistros={handleSalvarRegistros}
+            onExcluirRegistro={handleExcluirRegistro}
+            onExcluirRegistrosEmLote={handleExcluirRegistrosEmLote}
             onShowToast={showToast}
           />
         )}
@@ -632,10 +743,30 @@ export default function App() {
         {activeTab === "equipe" && (
           <TabEquipe
             state={state}
+            onSalvarRegistros={handleSalvarRegistros}
             onExcluirRegistro={handleExcluirRegistro}
+            onExcluirRegistrosEmLote={handleExcluirRegistrosEmLote}
+            onEditarRegistro={handleEditarRegistro}
             onRequestExclusaoForte={handleRequestExclusaoForte}
             onAlternarAtivo={handleAlternarAtivo}
             onShowToast={showToast}
+            onNavegarParaRelatorios={(funcId) => {
+              setServidorSelecionadoRelatorioId(funcId);
+              setActiveTab("relatorios");
+            }}
+          />
+        )}
+
+        {activeTab === "turnos" && (
+          <TabTurnos
+            state={state}
+            onEditarFuncionario={handleEditarFuncionario}
+            onExcluirFuncionario={handleExcluirFuncionario}
+            onAlternarAtivo={handleAlternarAtivo}
+            onShowToast={showToast}
+            onNavigateToEquipe={(funcId) => {
+              setActiveTab("equipe");
+            }}
           />
         )}
 
@@ -646,8 +777,24 @@ export default function App() {
             onSalvarEvento={handleSalvarEvento}
             onExcluirEvento={handleExcluirEvento}
             onSincronizarBancoHoras={handleSincronizarBancoHoras}
-            onNavegarParaRegistro={() => setActiveTab("registrar")}
+            onNavegarParaRegistro={(dataInicial) => {
+              setActiveTab("registrar");
+            }}
             onSelecionarServidor={() => setActiveTab("equipe")}
+            onSalvarRegistros={handleSalvarRegistros}
+            onAtualizarSubstituto={handleAtualizarSubstitutoEmLote}
+            onExcluirRegistro={handleExcluirRegistro}
+            onExcluirRegistrosEmLote={handleExcluirRegistrosEmLote}
+          />
+        )}
+
+        {activeTab === "relatorios" && (
+          <TabRelatorios
+            state={state}
+            onShowToast={showToast}
+            onExcluirRegistro={handleExcluirRegistro}
+            onExcluirRegistrosEmLote={handleExcluirRegistrosEmLote}
+            servidorInicialId={servidorSelecionadoRelatorioId}
           />
         )}
 
